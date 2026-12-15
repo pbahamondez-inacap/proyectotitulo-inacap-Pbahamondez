@@ -40,6 +40,9 @@ PUBLIC_RATE_LIMIT = _parse_rate_limit(os.getenv("SGSI_PUBLIC_RATE_LIMIT", "5/600
 PUBLIC_LOOKUP_RATE_LIMIT = _parse_rate_limit(
     os.getenv("SGSI_PUBLIC_LOOKUP_RATE_LIMIT", "30/600"), (30, 600)
 )
+PUBLIC_ASSISTANT_RATE_LIMIT = _parse_rate_limit(
+    os.getenv("SGSI_PUBLIC_ASSISTANT_RATE_LIMIT", "40/600"), (40, 600)
+)
 # Solo detrás de un reverse proxy de confianza: usa X-Forwarded-For para identificar al cliente
 TRUST_PROXY = os.getenv("SGSI_TRUST_PROXY", "0").lower() in ("1", "true", "yes")
 
@@ -53,6 +56,14 @@ SMTP_TO = [t.strip() for t in os.getenv("SGSI_SMTP_TO", "").split(",") if t.stri
 SMTP_STARTTLS = os.getenv("SGSI_SMTP_STARTTLS", "1").lower() in ("1", "true", "yes")
 # Enlace a la bandeja de tickets que se incluye en el correo
 APP_URL = os.getenv("SGSI_APP_URL", "http://localhost:5173").rstrip("/")
+
+# Asistente (chatbot) del formulario público. 'local' = motor de reglas en el servidor (sin enviar texto a terceros);
+# 'llm' = API compatible con OpenAI chat/completions (el texto se enmascara antes de enviarse).
+CHATBOT_PROVIDER = os.getenv("SGSI_CHATBOT_PROVIDER", "local").lower()
+CHATBOT_LLM_BASE_URL = os.getenv("SGSI_CHATBOT_LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+CHATBOT_LLM_API_KEY = os.getenv("SGSI_CHATBOT_LLM_API_KEY", "")
+CHATBOT_LLM_MODEL = os.getenv("SGSI_CHATBOT_LLM_MODEL", "gpt-4o-mini")
+CHATBOT_LLM_TIMEOUT = int(os.getenv("SGSI_CHATBOT_LLM_TIMEOUT", "15"))
 
 # Pesos de madurez por estado de control (para calcular el % de avance del SGSI)
 MATURITY_WEIGHTS = {

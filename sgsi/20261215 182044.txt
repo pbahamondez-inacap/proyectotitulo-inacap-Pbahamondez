@@ -1,0 +1,6 @@
+
+Se debe integrar un Chatbot de libre elección para que esté en la solución en el formulario de reporte anónimo (reporte de incidente o denuncia)de sgsi, con el fin de presentar apoyo al usuario (entiéndase por usuario a las personas que inició una denuncia/incidencia), para ayudar a definir si es baja, media, alta, o critica (la severidad persibida), ademas ayudar al usuario a categorizar el incidente/denuncia de acuerdo a la descripción del hecho.
+
+Además incorporar una forma de auditoria, para este formulario, es decir, lograr dar seguimiento de forma interna del denunciante, sin comprometer su identidad 
+
+Actualiza la documentación del caso ubicada en /Users/nahum.sanchez/Documents/Esposa/Proyecto-Titulo/Repositorios/proyectotitulo-inacap-Pbahamondez/Documentacion/Entregas/U2-Desarrollo_e_Implementacion con estas modificaciones

@@ -217,6 +217,7 @@ herramienta de apoyo dentro del sprint.
 | Compatibilidad con infraestructura hospitalaria | Solución web desplegable en servidor propio o nube; no requiere integración en línea con Trakcare. El formulario público se sirve por HTTPS desde la red interna hospitalaria. |
 | Seguridad requerida | RBAC de cinco roles: `encargado`, `admin_contratos`, `referente_tecnico`, `director` y `admin_sistema`. Este último solo administra usuarios; solo `encargado` gestiona tickets y procesos de negocio. |
 | Seguridad del formulario público | Acceso anónimo sin JWT; no guardar identidad, IP, user-agent ni token del emisor. Aplicar HTTPS, validación estricta, lista blanca de adjuntos, límite aproximado de 10 MB, rate limiting (Nginx y/o middleware), honeypot/captcha simple y errores genéricos. |
+| Asistente (chatbot) del formulario | Integrable en la API existente sin nuevos servicios obligatorios: un motor de reglas en Python (sin dependencias adicionales) cubre la sugerencia de categoría y severidad; un LLM externo es opcional. Ver 1.8.1. |
 | Notificaciones | Servicio de correo mediante relay SMTP institucional requerido para habilitar la notificación por email; el fallo de SMTP no bloquea el registro y se conserva la notificación en bandeja interna. |
 | Rendimiento | Volumen transaccional bajo; FastAPI asíncrono y PostgreSQL/SQLite sobran para el alcance. |
 | **Veredicto** | **Viable.** |
@@ -253,11 +254,32 @@ herramienta de apoyo dentro del sprint.
 | Backend | **Python 3 + FastAPI + SQLAlchemy** | Tipado Pydantic, Swagger automático, asíncrono, seguridad estándar, curva de aprendizaje adecuada. |
 | Autenticación | **JWT + RBAC de 5 roles** (PyJWT, PBKDF2) | `encargado`, `admin_contratos`, `referente_tecnico`, `director` y `admin_sistema`; permisos separados por función. |
 | Alcance funcional | **9 módulos** (7 existentes + Usuarios y Ticketera) | Incluye administración de usuarios y formulario público anónimo de denuncias/reportes. |
+| Asistente de apoyo | **Chatbot propio: motor de reglas local + proveedor LLM opcional (API compatible con OpenAI)** | Sugiere categoría y severidad percibida sin que el relato salga del hospital; el LLM es opt-in. Ver 1.8.1. |
+| Auditoría de tickets | **Bitácora propia con HMAC-SHA256 encadenado** (`hmac`/`hashlib`, biblioteca estándar) | Seguimiento interno verificable sin identificar al denunciante ni agregar dependencias. |
 | Notificaciones | **Servicio SMTP institucional** + bandeja interna | El correo notifica solo código, tipo, severidad y enlace; no incluye contenido sensible. |
 | Base de datos | **PostgreSQL** (producción) / **SQLite** (desarrollo) | Integridad referencial y auditoría en producción; cero administración en desarrollo vía SQLAlchemy. |
 | Frontend | **React 18 + TypeScript + Vite + Recharts** | Ecosistema maduro de gráficos para el dashboard de madurez; SPA rápida y mantenible. |
 | Metodología | **Scrum (ágil)** | Validación incremental con el mandante y gestión del plazo del semestre. |
 | Arquitectura | **Monolito modular en 3 capas** (presentación / API / datos) | Menor complejidad de despliegue sin renunciar a la separación por módulo de negocio. |
+
+### 1.8.1 Selección del chatbot del formulario de reporte anónimo (cambio 15-12-2026)
+
+El requerimiento del 15-12-2026 deja la herramienta de chatbot a libre elección, con el fin de apoyar al
+denunciante a estimar la **severidad percibida** (baja, media, alta o crítica) y a **categorizar** el hecho. Se compararon las alternativas:
+
+| Alternativa | Ventajas | Desventajas | Evaluación |
+|---|---|---|---|
+| **Motor de reglas propio en la API (seleccionada como base)** | Sin costo, sin dependencias, determinista y explicable (se muestran los motivos); el relato no sale del hospital; funciona sin internet | Cobertura limitada al vocabulario definido; requiere mantener palabras clave | **Seleccionada por defecto** |
+| **LLM en la nube** (OpenAI, Azure OpenAI u otro compatible) | Comprensión flexible del lenguaje natural | Envía relatos de denuncias a un tercero (riesgo de privacidad y de la Ley 21.719); costo por uso; dependencia de internet | **Opcional**, con enmascaramiento de datos y *fallback* local |
+| **LLM autoalojado** (Ollama, vLLM) con la misma API | Flexibilidad del LLM sin salir de la red del hospital | Requiere hardware (GPU/RAM) y operación adicional | Soportado por la misma configuración opcional |
+| **Plataformas de chatbot** (Rasa, Dialogflow, Botpress) | Herramientas de diseño conversacional | Servicio o componente adicional que operar, entrenar y asegurar; en nube implica enviar datos a terceros | Descartada por complejidad desproporcionada para el alcance |
+
+**Decisión:** se implementa un asistente propio (`asistente.py`) con dos proveedores intercambiables por
+variable de entorno (`SGSI_CHATBOT_PROVIDER=local|llm`). El valor por defecto es `local`. El proveedor `llm`
+usa cualquier API *chat completions* compatible con OpenAI (`SGSI_CHATBOT_LLM_BASE_URL`, `SGSI_CHATBOT_LLM_API_KEY`,
+`SGSI_CHATBOT_LLM_MODEL`), enmascara correos, RUT, teléfonos e IP antes de enviar el texto y vuelve al
+motor local ante cualquier falla. El asistente es *stateless* y su resultado es una **sugerencia**:
+el denunciante decide y el equipo de ciberseguridad reevalúa la severidad real.
 
 La combinación seleccionada es **técnicamente viable** (competencias del equipo y compatibilidad con
 el entorno hospitalario), **económicamente viable** (software 100 % open source) e

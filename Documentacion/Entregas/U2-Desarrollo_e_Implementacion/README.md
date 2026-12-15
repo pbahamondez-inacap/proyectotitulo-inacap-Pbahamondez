@@ -3,7 +3,7 @@
 Repositorio de los 17 entregables del checklist de la **Evaluación Sumativa 2 (ES2)** del proyecto
 **SGSI — Sistema de Gestión de Seguridad de la Información** para el Hospital Félix Bulnes Cerda.
 
-> **Estado documental:** alcance actualizado al 21-10-2026. El Product Owner aprobó como cambio Mayor
+> **Estado documental:** alcance actualizado al 15-12-2026 (chatbot de apoyo y auditoría del formulario anónimo; ver [`CAMBIOS_U2_asistente_y_auditoria_tickets.md`](./CAMBIOS_U2_asistente_y_auditoria_tickets.md)) y, antes, al 21-10-2026. El Product Owner aprobó como cambio Mayor
 > la incorporación de los módulos Usuarios y Ticketera; la fecha ES2 se mantiene para el 11-12-2026.
 
 > Proyecto de Título TIHI84 · INACAP · Mandante: Miguel Godoy (Encargado de Ciberseguridad).
@@ -39,7 +39,8 @@ Repositorio de los 17 entregables del checklist de la **Evaluación Sumativa 2 (
 - **9 módulos** funcionales: los 7 módulos de negocio existentes, Usuarios y Ticketera.
 - **5 roles RBAC:** `encargado`, `admin_contratos`, `referente_tecnico`, `director` y `admin_sistema`.
 - **5 procesos BPMN:** P1–P3 existentes, P4 Gestión de usuarios y P5 Gestión de tickets.
-- **10 tablas de datos** en el modelo actualizado, incluidas `tickets`, `ticket_adjuntos`, `notificaciones` y `auditoria_usuarios`.
+- **11 tablas de datos** en el modelo actualizado, incluidas `tickets`, `ticket_adjuntos`, `notificaciones`, `ticket_auditoria` y `auditoria_usuarios`.
+- **Chatbot de apoyo** en el formulario `/reportar` (categoría y severidad percibida) y **auditoría de tickets** con seguimiento interno sin identificar al denunciante (UC-16, UC-17, CP-39 a CP-50, KPI-12).
 - El formulario público `/reportar`, sus categorías y la consulta anónima de estado son la única excepción funcional al requisito de autenticación; el contenido de tickets solo es accesible para `encargado`.
 
 ## Diagramas editables (`.drawio`)

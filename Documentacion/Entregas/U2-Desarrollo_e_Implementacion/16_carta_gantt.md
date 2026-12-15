@@ -75,10 +75,12 @@ gantt
 | Módulo Ticketera integrado | 20-11-2026 | Sprint Ticketera y canal público con notificaciones |
 | Validación (UAT) | 04-12-2026 | CP-01 a CP-16 y CP-20 a CP-38; pruebas y aceptación |
 | Entrega sumativa (ES2) | 11-12-2026 | Informe final ABPro + demo |
+| Solicitud de cambio: chatbot y auditoría del formulario anónimo | 15-12-2026 | Requerimiento del mandante registrado e implementado como evolución de la Ticketera; pruebas CP-39 a CP-50 y documentación U2 actualizada |
 
 ## 16.5 Gestión del cronograma
 
 - **Revisión por sprint:** al cierre de cada sprint se revisa el avance y se re-prioriza el backlog.
 - **Cambio de alcance:** la incorporación de Usuarios y Ticketera fue formalizada el 21-10-2026 y gestionada como cambio Mayor con aprobación del Product Owner.
 - **Secuencia:** primero se implementa Usuarios y luego Ticketera, conforme al acuerdo con el mandante; el diseño, la preparación de pruebas y la documentación pueden solaparse para proteger el hito.
+- **Cambio del 15-12-2026:** el requerimiento de incorporar un chatbot de apoyo (categoría y severidad percibida) y una auditoría de tickets sin identificar al denunciante se registró con posterioridad al hito ES2 y se gestionó como evolución menor de la Ticketera, sin nuevos roles ni servicios obligatorios; no modifica las fechas de la línea base original.
 - **Buffers:** se conserva holgura mediante solapamiento controlado entre pruebas, documentación y cierre; la fecha ES2 del 11-12-2026 se mantiene.

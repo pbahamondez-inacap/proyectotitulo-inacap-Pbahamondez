@@ -18,13 +18,15 @@ minimizar) y **medidas reactivas** (recuperar el servicio tras un desastre).
 | Amenaza | Impacto | Probabilidad | Medida principal |
 |---|---|---|---|
 | Falla de servidor de aplicaciones | Alto | Media | Documentación de reinstalación + respaldo de configuración |
-| Pérdida/corrupción de BD o de datos de tickets | Crítico | Baja | Respaldo diario + RPO ≤ 24 h; incluir tablas `tickets`, `notificaciones` y `auditoria_usuarios` |
+| Pérdida/corrupción de BD o de datos de tickets | Crítico | Baja | Respaldo diario + RPO ≤ 24 h; incluir tablas `tickets`, `notificaciones`, `ticket_auditoria` y `auditoria_usuarios` (el respaldo también permite detectar el borrado del último evento de la bitácora) |
 | Pérdida de evidencias (NAS) | Alto | Baja | Respaldo del NAS + réplica |
 | Ataque/ransomware | Crítico | Media | Segmentación, respaldos offline, antivirus |
 | Corte de energía | Medio | Media | UPS y generador de la sala de servidores |
 | Error humano (cambio mal aplicado) | Medio | Media | Gestión de cambios controlada (Entregable 15) |
 | Abuso o spam del formulario público | Alto | Media | Rate limiting, honeypot/captcha simple, validación y sanitización; no registrar IP del emisor en logs de aplicación |
 | Caída del relay SMTP institucional | Medio | Media | La creación del ticket no depende del correo: bandeja interna, estado de envío y reintento; monitoreo del relay |
+| Falla o indisponibilidad del chatbot o de su proveedor LLM | Bajo | Media | El formulario funciona sin asistente; el proveedor LLM opcional tiene *timeout* y vuelve automáticamente al motor de reglas local |
+| Alteración o pérdida de la bitácora de auditoría de tickets | Alto | Baja | HMAC encadenado con verificación en la bandeja, permisos restringidos a BD y respaldo diario; la alteración se trata como incidente del SGSI |
 | Pérdida de adjuntos de tickets | Alto | Baja | Carpeta separada en NAS-01, respaldo junto con evidencias y pruebas de restauración dentro del RPO/RTO |
 | Fuga de contenido de denuncias | Crítico | Baja | Acceso exclusivo de `encargado`, almacenamiento restringido, mínimo privilegio y revisión de auditoría; `admin_sistema` no accede al contenido |
 

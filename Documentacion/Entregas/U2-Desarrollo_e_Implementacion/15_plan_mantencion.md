@@ -72,6 +72,17 @@ La incorporación del módulo de Usuarios y de la Ticketera, acordada con el Pro
 impacto en alcance, roles, privacidad, pruebas, infraestructura y cronograma; este cambio queda
 registrado en la línea base documental y en la carta Gantt (Entregable 16).
 
+### Cambio de alcance del 15-12-2026
+
+Se incorporan al formulario público un **chatbot de apoyo** (sugerencia de categoría y severidad percibida) y una
+**bitácora de auditoría de tickets** que permite el seguimiento interno sin identificar al denunciante. Se gestionó como
+cambio **menor-evolutivo** sobre la Ticketera: sin nuevos roles ni servicios obligatorios. Nuevos elementos de configuración
+(CI): módulos `asistente.py` y `auditoria_tickets.py`, tabla `ticket_auditoria`, componente `AsistenteReporte.tsx` y variables
+`SGSI_CHATBOT_PROVIDER` (`local` por defecto), `SGSI_CHATBOT_LLM_BASE_URL`, `SGSI_CHATBOT_LLM_API_KEY`, `SGSI_CHATBOT_LLM_MODEL`,
+`SGSI_CHATBOT_LLM_TIMEOUT` y `SGSI_PUBLIC_ASSISTANT_RATE_LIMIT`. Mantención recurrente: revisar trimestralmente las palabras
+clave y los factores de severidad del asistente según la tasa de concordancia del KPI-12, rotar la clave del proveedor LLM
+(si se habilita) y conservar estable `SGSI_SECRET_KEY`, ya que firma la cadena de auditoría: cambiarla invalida la verificación de los eventos previos.
+
 ## 15.3 Gestión de incidentes
 
 ### Objetivo

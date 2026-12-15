@@ -78,7 +78,7 @@ def test_consulta_de_estado_solo_datos_minimos(client, auth, crear_ticket_public
     d = _crear(crear_ticket_publico)
     r = client.get(f"/api/public/tickets/{d['codigo_seguimiento']}")
     assert r.status_code == 200
-    assert set(r.json()) == {"codigo", "tipo", "estado", "creado_en", "actualizado_en"}
+    assert set(r.json()) == {"codigo", "tipo", "estado", "creado_en", "actualizado_en", "historial"}
     assert client.get("/api/public/tickets/no-existe-123").status_code == 404
     # el código interno no sirve como código de seguimiento
     assert client.get(f"/api/public/tickets/{d['codigo']}").status_code == 404

@@ -22,7 +22,7 @@ estructura de la plantilla **ABPro**. Sirve de guía para armar el documento Wor
 | 3. Requerimientos de recursos | Herramientas, lenguajes, hardware y servicios TI | `02_herramientas...` |
 | 4. Modelamiento de procesos | BPMN de 5 procesos con subprocesos (P1–P5; incluye Usuarios y Ticketera) | `03_bpmn...` |
 | 5. Diseño UML | Casos de uso y componentes | `04_uml...` |
-| 6. Modelo de datos | ER + diccionario de datos; 10 tablas, incluidas `tickets`, `ticket_adjuntos`, `notificaciones` y `auditoria_usuarios` | `05_modelo_datos...` |
+| 6. Modelo de datos | ER + diccionario de datos; 11 tablas, incluidas `tickets`, `ticket_adjuntos`, `notificaciones`, `ticket_auditoria` y `auditoria_usuarios` | `05_modelo_datos...` |
 | 7. Red e infraestructura | Topología, infraestructura y arquitectura | `06_…`, `07_…`, `08_…` |
 | 8. Indicadores y servicios | KPI SMART y SLA | `09_kpi...`, `10_sla...` |
 | 9. Calidad y pruebas | Plan de pruebas | `11_plan_de_pruebas...` |
@@ -36,6 +36,8 @@ estructura de la plantilla **ABPro**. Sirve de guía para armar el documento Wor
 
 El Hospital Félix Bulnes Cerda, en su calidad de Operador de Importancia Vital (Ley N.º 21.663), requiere demostrar la madurez de sus controles ISO/IEC 27001 y gestionar los incidentes de ciberseguridad dentro de plazos legales. El SGSI desarrollado como solución GRC se compone de una SPA React y una API REST FastAPI; integra controles, evidencias, madurez, incidentes, terceros, personas, reportería, administración de usuarios y una ticketera de denuncias/reportes con formulario público.
 
+El 15-12-2026 se incorporó un **chatbot de apoyo** en el formulario anónimo, que ayuda al denunciante a estimar la severidad percibida (baja, media, alta o crítica) y a categorizar el hecho, y una **auditoría de tickets** que permite el seguimiento interno sin comprometer la identidad del denunciante.
+
 El cambio de alcance acordado con el Product Owner el 21-10-2026 incorpora el módulo Usuarios (administrado solo por `admin_sistema`) y la Ticketera, cuyo contenido queda restringido al equipo de ciberseguridad (`encargado`) y cuyo formulario público no requiere autenticación ni registra identidad del emisor. El sistema considera cinco roles y separación de funciones; la solución centraliza trazabilidad, controles y visualización de madurez, y habilita un canal interno para recibir y evaluar reportes de ciberseguridad.
 
 ## 17.3 Justificación de la adecuación del cronograma
@@ -47,7 +49,7 @@ El cambio de alcance acordado con el Product Owner el 21-10-2026 incorpora el m�
 | F1 Formulación y requisitos | Define el alcance original y registra el cambio Mayor aprobado el 21-10-2026 para incorporar Usuarios y Ticketera |
 | F2 Diseño | Actualiza BPMN, UML, datos, arquitectura, privacidad y operación del canal público antes de construir |
 | F3 Sprint Usuarios | Entrega CRUD, RBAC para `admin_sistema`, baja lógica y auditoría; es prerrequisito de la Ticketera |
-| F4 Sprint Ticketera | Entrega formulario público, bandeja confidencial, adjuntos, notificaciones SMTP/internas y conversión a incidente |
+| F4 Sprint Ticketera | Entrega formulario público, bandeja confidencial, adjuntos, notificaciones SMTP/internas y conversión a incidente; el 15-12-2026 se complementa con el chatbot de apoyo y la bitácora de auditoría (CP-39 a CP-50) |
 | F5 Pruebas | Valida módulos y controles de seguridad, incluidos CP-20 a CP-38, anonimato, rate limiting y adjuntos |
 | F6 Documentación | Aporta los planes (KPI, SLA, continuidad, mantención) que hacen operativa la solución |
 | F7 Cierre | Consolida el informe y la demo para la defensa |
@@ -73,6 +75,7 @@ El cronograma conserva la prioridad del núcleo GRC (controles, madurez e incide
 **Trabajos futuros (fuera del alcance actual):**
 - Integración con SSO/LDAP para aprovisionamiento y ciclo de vida de usuarios, manteniendo RBAC y auditoría.
 - Integración de tickets con la mesa de ayuda institucional, con clasificación y derivación controladas.
+- Evaluar, con TI y jurídica, un modelo de lenguaje autoalojado para el chatbot y ampliar sus reglas con los casos reales; incorporar mensajería bidireccional anónima entre el equipo y el denunciante usando el código de seguimiento.
 - Cifrado de adjuntos en reposo y gestión de llaves; análisis antivirus automatizado antes de su consulta.
 - Integración automatizada con la plataforma de la ANCI cuando exista API oficial habilitada.
 - Alta disponibilidad multi-sitio y fortalecimiento del monitoreo, rate limiting y protección anti-spam del formulario público.

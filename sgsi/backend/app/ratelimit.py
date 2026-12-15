@@ -11,7 +11,12 @@ from collections import deque
 
 from fastapi import HTTPException, Request, status
 
-from .config import PUBLIC_LOOKUP_RATE_LIMIT, PUBLIC_RATE_LIMIT, TRUST_PROXY
+from .config import (
+    PUBLIC_ASSISTANT_RATE_LIMIT,
+    PUBLIC_LOOKUP_RATE_LIMIT,
+    PUBLIC_RATE_LIMIT,
+    TRUST_PROXY,
+)
 
 _SALT = secrets.token_bytes(16)
 _MAX_KEYS = 10_000
@@ -58,6 +63,7 @@ class SlidingWindowLimiter:
 
 create_limiter = SlidingWindowLimiter(*PUBLIC_RATE_LIMIT)
 lookup_limiter = SlidingWindowLimiter(*PUBLIC_LOOKUP_RATE_LIMIT)
+assistant_limiter = SlidingWindowLimiter(*PUBLIC_ASSISTANT_RATE_LIMIT)
 
 
 def _enforce(limiter: SlidingWindowLimiter, request: Request) -> None:
@@ -76,3 +82,7 @@ def limit_ticket_creation(request: Request) -> None:
 
 def limit_ticket_lookup(request: Request) -> None:
     _enforce(lookup_limiter, request)
+
+
+def limit_assistant(request: Request) -> None:
+    _enforce(assistant_limiter, request)

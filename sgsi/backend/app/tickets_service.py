@@ -53,6 +53,13 @@ SEVERIDAD_LABELS = {
     Severidad.critica: "Crítica",
 }
 
+ESTADO_LABELS = {
+    EstadoTicket.registrado: "Registrado",
+    EstadoTicket.en_analisis: "En análisis",
+    EstadoTicket.derivado_a_incidente: "Derivado a incidente",
+    EstadoTicket.cerrado: "Cerrado",
+}
+
 MEDIO_LABELS = {
     MedioNotificacion.bandeja: "Bandeja interna de tickets pendientes",
     MedioNotificacion.correo: "Correo electrónico",

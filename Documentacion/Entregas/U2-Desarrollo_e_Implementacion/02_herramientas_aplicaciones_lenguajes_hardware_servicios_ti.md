@@ -40,6 +40,8 @@ Entregable 1.
 | **python-multipart** | actual | Carga de archivos (evidencias y adjuntos de tickets) vía `multipart/form-data`. |
 | **Validación de adjuntos** (Pydantic + utilidades estándar) | según stack existente | Lista blanca de extensiones y tipos MIME, tamaño máximo aproximado de 10 MB, nombre seguro y rechazo de formatos no permitidos; escaneo antivirus recomendado. |
 | **smtplib** (biblioteca estándar) / **aiosmtplib** (opcional) | estándar / opcional | Envío de avisos mediante el servicio de notificaciones con relay SMTP institucional; mantener credenciales en configuración protegida (`SGSI_SMTP_*`). |
+| **Asistente (chatbot) propio** (`app/asistente.py`, Python estándar: `re`, `unicodedata`, `urllib`) | — | Motor de reglas que sugiere categoría y severidad percibida con preguntas guiadas; proveedor LLM opcional vía API compatible con OpenAI (`SGSI_CHATBOT_PROVIDER`, `SGSI_CHATBOT_LLM_*`), con enmascaramiento de datos personales y *fallback* local. Sin dependencias nuevas. |
+| **Bitácora de auditoría de tickets** (`app/auditoria_tickets.py`, `hmac` + `hashlib`) | estándar | Registro de eventos con HMAC-SHA256 encadenado por ticket para seguimiento interno verificable sin identificar al denunciante. |
 | **slowapi** (opcional) | opcional | Rate limiting de endpoints públicos; Nginx `limit_req` es una alternativa de infraestructura. |
 | **psycopg** | (al desplegar PostgreSQL) | Driver para conectar `postgresql+psycopg://` en producción. |
 
@@ -154,6 +156,7 @@ Entregable 1.
 | **Gestión de usuarios y roles** | Gobierno de cuentas y asignación RBAC de 5 roles; el CRUD del SGSI corresponde exclusivamente a `admin_sistema`. |
 | **Mesa de ayuda / soporte** | Soporte a usuarios del SGSI dentro del horario institucional. |
 | **Correo institucional / relay SMTP** | Servicio **requerido** para habilitar avisos por correo al equipo de ciberseguridad; TI provee relay, cuenta y parámetros SMTP. El mensaje contiene solo código, tipo, severidad y enlace; ante una falla, el ticket se crea y queda en la bandeja interna. |
+| **Proveedor LLM (opcional)** | Servicio externo o autoalojado compatible con OpenAI para el chatbot; desactivado por defecto. Su habilitación requiere aprobación de TI y jurídica por el envío (enmascarado) de relatos a un tercero. |
 | **Protección del formulario público** | HTTPS en red hospitalaria, límites de solicitudes, validación de entradas y adjuntos y logs sin datos que identifiquen al emisor. |
 | **Gestión de cambios y configuraciones** | Procedimientos de actualización controlada de la aplicación (Entregable 15). |
 

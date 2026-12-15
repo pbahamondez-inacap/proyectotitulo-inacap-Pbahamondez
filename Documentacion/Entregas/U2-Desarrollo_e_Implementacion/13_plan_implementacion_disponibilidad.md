@@ -36,8 +36,8 @@ minimizando el riesgo y validando cada etapa:
 5. Configurar firewalls (HTTPS 443 y TCP 5432) según la topología (Entregable 6), además de salida desde APP-01 al relay SMTP institucional.
 6. Configurar `SGSI_SMTP_*` mediante secretos protegidos, probar correo con el relay autorizado y verificar que un fallo SMTP no bloquee la creación de tickets.
 7. Crear de forma segura la cuenta inicial `admin_sistema`, asignar credencial temporal robusta y exigir cambio inmediato; no reutilizar la clave demo.
-8. Cargar datos iniciales y revisar roles/permisos.
-9. Capacitar a los cinco roles (`encargado`, `admin_contratos`, `referente_tecnico`, `director`, `admin_sistema`) y difundir el uso del formulario público, indicando alcance y canal institucional.
+8. Cargar datos iniciales y revisar roles/permisos. Definir `SGSI_SECRET_KEY` robusta y estable (firma la bitácora de auditoría de tickets) y mantener `SGSI_CHATBOT_PROVIDER=local` salvo aprobación de TI y jurídica para un proveedor LLM; si se habilita, configurar `SGSI_CHATBOT_LLM_*` por secretos y abrir la salida HTTPS solo hacia ese proveedor.
+9. Capacitar a los cinco roles (`encargado`, `admin_contratos`, `referente_tecnico`, `director`, `admin_sistema`) y difundir el uso del formulario público y del asistente de apoyo (orientativo, no guarda la conversación), indicando alcance y canal institucional; capacitar al `encargado` en la lectura de la sección «Auditoría y seguimiento».
 10. Activar monitoreo de disponibilidad del sistema y del canal `/reportar`, respaldos de BD, evidencias y adjuntos de tickets, y protocolo de restauración.
 
 ## 13.3 Gestión de disponibilidad

@@ -1,4 +1,6 @@
 import type {
+  AsistenteMensaje,
+  AsistenteRespuesta,
   AuditoriaOut,
   CategoriaOption,
   EstadoTicket,
@@ -7,6 +9,7 @@ import type {
   Role,
   Severidad,
   TicketCatalogo,
+  TicketAuditoria,
   TicketDetalle,
   TicketOut,
   TicketResumen,
@@ -134,6 +137,8 @@ export const api = {
   publicGet: <T = unknown>(path: string) => publicRequest<T>(path),
   publicUpload: <T = unknown>(path: string, form: FormData) =>
     publicRequest<T>(path, { method: 'POST', body: form }),
+  publicPost: <T = unknown>(path: string, body: unknown) =>
+    publicRequest<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   download: downloadFile,
 }
 
@@ -151,6 +156,7 @@ export const ticketsApi = {
   list: (query = '') => api.get<TicketOut[]>(`/tickets${query ? `?${query}` : ''}`),
   get: (id: number) => api.get<TicketDetalle>(`/tickets/${id}`),
   summary: () => api.get<TicketResumen>('/tickets/resumen'),
+  audit: (id: number) => api.get<TicketAuditoria>(`/tickets/${id}/auditoria`),
   changeState: (id: number, estado: EstadoTicket, notas_internas?: string) =>
     api.patch<TicketDetalle>(`/tickets/${id}/estado`, { estado, notas_internas }),
   convertToIncident: (id: number, payload: { categoria_anci?: string; severidad?: Severidad; alcance?: string }) =>
@@ -190,6 +196,8 @@ export const publicTicketsApi = {
     }
   },
   create: (form: FormData) => api.publicUpload<PublicTicketResponse>('/public/tickets', form),
+  assistant: (descripcion: string, mensajes: AsistenteMensaje[]) =>
+    api.publicPost<AsistenteRespuesta>('/public/tickets/asistente', { descripcion, mensajes }),
   track: (codigoSeguimiento: string) =>
     api.publicGet<TicketSeguimiento>(`/public/tickets/${encodeURIComponent(codigoSeguimiento)}`),
 }

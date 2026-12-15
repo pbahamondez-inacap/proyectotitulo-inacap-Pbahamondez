@@ -19,12 +19,15 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
+from .. import asistente, auditoria_tickets
 from ..database import get_db
 from ..models import CategoriaTicket, EstadoTicket, Severidad, Ticket, TipoTicket
 from ..notificaciones import crear_notificaciones, enviar_correo_ticket
-from ..ratelimit import limit_ticket_creation, limit_ticket_lookup
-from ..schemas import TicketPublicCreated, TicketPublicEstado
+from ..ratelimit import limit_assistant, limit_ticket_creation, limit_ticket_lookup
+from ..schemas import AsistenteRequest, AsistenteResponse, TicketPublicCreated, TicketPublicEstado
 from ..tickets_service import (
+    CATEGORIA_LABELS,
+    SEVERIDAD_LABELS,
     catalogo_publico,
     crear_ticket,
     eliminar_carpeta_ticket,
@@ -49,6 +52,16 @@ def get_catalogo():
 
 
 @router.post(
+    "/asistente",
+    response_model=AsistenteResponse,
+    dependencies=[Depends(limit_assistant)],
+)
+def consultar_asistente(data: AsistenteRequest):
+    """Orienta la categoría y la severidad percibida. Stateless: no guarda la conversación."""
+    return asistente.responder(data.descripcion, [m.model_dump() for m in data.mensajes])
+
+
+@router.post(
     "",
     response_model=TicketPublicCreated,
     status_code=201,
@@ -65,6 +78,8 @@ async def crear_ticket_publico(
     fecha_hecho_aprox: Optional[str] = Form(default=None),
     notificar_correo: bool = Form(default=False),
     notificar_bandeja: bool = Form(default=True),
+    asistente_categoria: Optional[CategoriaTicket] = Form(default=None),
+    asistente_severidad: Optional[Severidad] = Form(default=None),
     website: Optional[str] = Form(default=None),  # honeypot: los humanos no lo ven ni lo completan
     archivos: List[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
@@ -118,6 +133,18 @@ async def crear_ticket_publico(
         notificar_bandeja=notificar_bandeja,
     )
     try:
+        auditoria_tickets.registrar(
+            db, ticket, auditoria_tickets.TICKET_CREADO,
+            f"Recibido por el canal público ({tipo.value}).",
+            actor_tipo="denunciante",
+            publico="Reporte recibido por el equipo de ciberseguridad.",
+        )
+        if asistente_categoria or asistente_severidad:
+            auditoria_tickets.registrar(
+                db, ticket, auditoria_tickets.ASISTENTE_UTILIZADO,
+                _detalle_asistente(asistente_categoria, asistente_severidad, categoria, severidad_percibida),
+                actor_tipo="sistema",
+            )
         guardar_adjuntos(db, ticket, validados)
         correo = crear_notificaciones(db, ticket)
         db.commit()
@@ -147,4 +174,31 @@ def consultar_estado(codigo_seguimiento: str, db: Session = Depends(get_db)):
     ticket = db.query(Ticket).filter(Ticket.codigo_seguimiento == codigo_seguimiento).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Código de seguimiento no encontrado")
-    return ticket
+    if auditoria_tickets.registrar(
+        db, ticket, auditoria_tickets.SEGUIMIENTO_CONSULTADO, "", actor_tipo="denunciante"
+    ):
+        db.commit()
+    return TicketPublicEstado(
+        codigo=ticket.codigo,
+        tipo=ticket.tipo,
+        estado=ticket.estado,
+        creado_en=ticket.creado_en,
+        actualizado_en=ticket.actualizado_en,
+        historial=auditoria_tickets.historial_publico(db, ticket),
+    )
+
+
+def _detalle_asistente(sug_cat, sug_sev, final_cat, final_sev) -> str:
+    """Compara la sugerencia del asistente (informada por el formulario) con lo que finalmente se envió."""
+    partes = []
+    if sug_cat:
+        partes.append(
+            f"categoría sugerida «{CATEGORIA_LABELS[sug_cat]}» / enviada «{CATEGORIA_LABELS[final_cat]}» "
+            f"({'coincide' if sug_cat == final_cat else 'modificada'})"
+        )
+    if sug_sev:
+        partes.append(
+            f"severidad sugerida {SEVERIDAD_LABELS[sug_sev]} / enviada {SEVERIDAD_LABELS[final_sev]} "
+            f"({'coincide' if sug_sev == final_sev else 'modificada'})"
+        )
+    return "El denunciante usó el asistente: " + "; ".join(partes) + ". La conversación no se almacena."

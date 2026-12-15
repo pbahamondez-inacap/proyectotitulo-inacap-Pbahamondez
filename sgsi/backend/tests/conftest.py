@@ -53,6 +53,7 @@ def _db():
     shutil.rmtree(_DATA / "uploads", ignore_errors=True)
     ratelimit.create_limiter.reset()
     ratelimit.lookup_limiter.reset()
+    ratelimit.assistant_limiter.reset()
     old = (ratelimit.create_limiter.limit, ratelimit.lookup_limiter.limit)
     ratelimit.create_limiter.limit = 1000
     ratelimit.lookup_limiter.limit = 1000

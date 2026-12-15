@@ -4,9 +4,21 @@ import Modal from '../components/Modal'
 import { notificacionesApi, ticketsApi } from '../api'
 import { ALCANCE_OPCIONES, CATEGORIAS_INCIDENTE, CATEGORIA_TICKET_LABELS, ESTADO_TICKET_COLORS, ESTADO_TICKET_LABELS, SEVERIDAD_COLORS, SEVERIDAD_LABELS, TIPO_TICKET_LABELS } from '../constants'
 import { fmtDate } from '../helpers'
-import type { EstadoTicket, Notificacion, Severidad, TicketDetalle, TicketOut, TicketResumen } from '../types'
+import type { EstadoTicket, Notificacion, Severidad, TicketAuditoria, TicketDetalle, TicketOut, TicketResumen } from '../types'
 
 const FILTER_STATES: EstadoTicket[] = ['registrado', 'en_analisis', 'derivado_a_incidente', 'cerrado']
+
+const AUDIT_EVENT_LABELS: Record<string, string> = {
+  ticket_creado: 'Ticket creado',
+  asistente_utilizado: 'Asistente utilizado en el formulario',
+  estado_cambiado: 'Cambio de estado',
+  notas_actualizadas: 'Notas internas actualizadas',
+  convertido_a_incidente: 'Convertido en incidente',
+  ticket_consultado: 'Detalle consultado',
+  adjunto_descargado: 'Adjunto descargado',
+  seguimiento_consultado: 'Consulta de seguimiento',
+}
+const AUDIT_ACTOR_LABELS: Record<string, string> = { denunciante: 'Denunciante (anónimo)', sistema: 'Sistema' }
 
 function readable(value: string | null | undefined) {
   return value ? value.replace(/_/g, ' ') : '—'
@@ -27,6 +39,7 @@ export default function Tickets() {
   const [error, setError] = useState('')
   const [detail, setDetail] = useState<TicketDetalle | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [audit, setAudit] = useState<TicketAuditoria | null>(null)
   const [notes, setNotes] = useState('')
   const [nextState, setNextState] = useState<EstadoTicket>('en_analisis')
   const [savingState, setSavingState] = useState(false)
@@ -77,15 +90,25 @@ export default function Tickets() {
     return () => window.clearInterval(timer)
   }, [loadNotifications])
 
+  async function loadAudit(id: number) {
+    try {
+      setAudit(await ticketsApi.audit(id))
+    } catch {
+      setAudit(null)
+    }
+  }
+
   async function openDetail(ticket: TicketOut | number) {
     setDetailLoading(true)
     setDetail(null)
+    setAudit(null)
     setError('')
     try {
       const result = await ticketsApi.get(typeof ticket === 'number' ? ticket : ticket.id)
       setDetail(result)
       setNotes(result.notas_internas || '')
       setNextState(result.estado === 'registrado' ? 'en_analisis' : 'cerrado')
+      void loadAudit(result.id)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No fue posible abrir el detalle del ticket')
     } finally {
@@ -101,6 +124,7 @@ export default function Tickets() {
     try {
       await ticketsApi.changeState(detail.id, nextState, notes)
       setDetail(await ticketsApi.get(detail.id))
+      void loadAudit(detail.id)
       await loadTickets()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No fue posible cambiar el estado')
@@ -203,6 +227,16 @@ export default function Tickets() {
           {detail.incidente_id && <div className="alert alert-info">Este ticket ya fue convertido al incidente #{detail.incidente_id}.</div>}
           {allowedNextStates.length > 0 && <form className="detail-section state-form" onSubmit={updateState}><h4>Actualizar seguimiento</h4><div className="form-grid"><div><label className="field-label" htmlFor="next-state">Cambiar estado</label><select id="next-state" className="input" value={nextState} onChange={(event) => setNextState(event.target.value as EstadoTicket)}>{allowedNextStates.map((state) => <option key={state} value={state}>{ESTADO_TICKET_LABELS[state]}</option>)}</select></div><div className="field-full"><label className="field-label" htmlFor="internal-notes">Notas internas (solo equipo SGSI)</label><textarea id="internal-notes" className="input" rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Registra acciones o contexto de seguimiento" /></div></div><button className="btn btn-primary" disabled={savingState}>{savingState ? 'Guardando…' : 'Guardar actualización'}</button></form>}
           {detail.estado !== 'cerrado' && detail.estado !== 'derivado_a_incidente' && !detail.incidente_id && <section className="detail-section convert-panel"><div><h4>Convertir en incidente formal</h4><p>Clasifica el caso según la taxonomía ANCI para iniciar el flujo de gestión legal.</p></div><div className="form-grid"><div><label className="field-label" htmlFor="anci-category">Categoría ANCI</label><select id="anci-category" className="input" value={categoryAnci} onChange={(event) => setCategoryAnci(event.target.value)}>{CATEGORIAS_INCIDENTE.map((category) => <option key={category} value={category}>{readable(category)}</option>)}</select></div><div><label className="field-label" htmlFor="incident-severity">Severidad</label><select id="incident-severity" className="input" value={severity} onChange={(event) => setSeverity(event.target.value as Severidad)}>{Object.entries(SEVERIDAD_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div><div><label className="field-label" htmlFor="incident-scope">Alcance</label><select id="incident-scope" className="input" value={scope} onChange={(event) => setScope(event.target.value)}>{ALCANCE_OPCIONES.map((item) => <option key={item} value={item}>{readable(item)}</option>)}</select></div><div className="field-full"><button className="btn btn-primary" onClick={() => void convertToIncident()} disabled={converting}>{converting ? 'Convirtiendo…' : 'Convertir en incidente'}</button></div></div></section>}
+          <section className="detail-section audit-section">
+            <h4>Auditoría y seguimiento {audit && <Badge color={audit.integridad_ok ? 'green' : 'red'}>{audit.integridad_ok ? 'Bitácora íntegra' : 'Bitácora alterada'}</Badge>}</h4>
+            <p className="text-muted">Registro interno de lo ocurrido con el caso. No guarda IP ni datos que identifiquen al denunciante.</p>
+            {audit && audit.eventos.length > 0 ? <ol className="audit-list">{audit.eventos.map((event) => <li key={event.id}>
+              <span className="audit-dot" aria-hidden="true" />
+              <div><strong>{AUDIT_EVENT_LABELS[event.evento] || readable(event.evento)}</strong>{event.visible_denunciante && <span className="audit-tag">visible al denunciante</span>}
+                {event.detalle && <small>{event.detalle}</small>}
+                <small>{fmtDate(event.creado_en)} · {event.actor_username ? `Equipo: ${event.actor_username}` : AUDIT_ACTOR_LABELS[event.actor_tipo] || event.actor_tipo}</small></div>
+            </li>)}</ol> : <p className="text-muted">Sin eventos registrados.</p>}
+          </section>
           {error && <div className="alert alert-error" role="alert">{error}</div>}
         </div>}
       </Modal>

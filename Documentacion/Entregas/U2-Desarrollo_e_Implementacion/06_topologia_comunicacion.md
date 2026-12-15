@@ -41,6 +41,7 @@ SMTP-01 corresponde al relay institucional existente, no a un nuevo servidor del
 
 - **FW-01 (ingreso):** permitir desde la LAN hospitalaria únicamente TCP 443 hacia APP-01; bloquear cualquier acceso directo desde Internet. La ruta pública `/reportar` es anónima, pero solo se ofrece dentro de la red hospitalaria.
 - **FW-01 (salida):** permitir desde APP-01 únicamente TCP 587 con STARTTLS hacia el relay institucional SMTP-01; denegar SMTP a destinos arbitrarios. Si la política institucional exige TCP 25 entre servidores internos, habilitarlo solo hacia el relay autorizado.
+- **FW-01 (salida opcional, LLM):** solo si se habilita `SGSI_CHATBOT_PROVIDER=llm`, permitir TCP 443 desde APP-01 hacia el proveedor aprobado; por defecto el asistente es local y no requiere salida. Si el modelo se autoaloja, la regla se limita al nodo interno correspondiente.
 - **FW-02 (datos):** permitir TCP 5432 desde APP-01 hacia DB-01; habilitar solo el puerto de archivos aprobado entre APP-01 y NAS-01 (SMB3 TCP 445 o NFS TCP 2049, según estándar hospitalario).
 - **Respaldos:** permitir solo los puertos documentados del agente BK-01, limitados a los nodos de origen/destino; no abrir reglas generales entre zonas.
 

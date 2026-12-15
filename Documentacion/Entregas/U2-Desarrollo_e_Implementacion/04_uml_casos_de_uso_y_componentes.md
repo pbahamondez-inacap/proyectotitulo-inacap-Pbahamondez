@@ -53,6 +53,8 @@ flowchart LR
         UC13((UC-13 Convertir ticket en incidente))
         UC14((UC-14 Consultar estado por código))
         UC15((UC-15 Notificar equipo de ciberseguridad))
+        UC16((UC-16 Asistir categoría y severidad con chatbot))
+        UC17((UC-17 Auditar y dar seguimiento a ticket))
         MEDIO((Seleccionar medio de notificación))
         ADJ((Adjuntar archivos))
     end
@@ -75,6 +77,7 @@ flowchart LR
     E --- UC08
     E --- UC12
     E --- UC13
+    E --- UC17
     A --- UC01
     A --- UC04
     A --- UC06
@@ -90,6 +93,7 @@ flowchart LR
     AS --- UC10
     F --- UC11
     F --- UC14
+    F --- UC16
     N --- UC15
 
     UC03 -. "«include»" .-> UC02
@@ -98,6 +102,8 @@ flowchart LR
     ADJ -. "«extend»" .-> UC11
     UC13 -. "«include»" .-> UC05
     UC11 -. "«include»" .-> UC15
+    UC16 -. "«extend»" .-> UC11
+    UC17 -. "«include»" .-> UC12
 ```
 
 ### 4.1.3 Descripción de los casos de uso
@@ -207,10 +213,10 @@ flowchart LR
 | Actor | Funcionario del hospital / denunciante anónimo (sin autenticación). |
 | Precondición | Acceso HTTPS al formulario público `/reportar` desde la red autorizada, ya sea por acceso directo o desde el menú interno; no requiere JWT ni credenciales. |
 | Flujo principal | 1) Seleccionar tipo, categoría, describir el hecho, indicar sistema/área, fecha aproximada y severidad percibida; 2) si selecciona `otros`, completar `categoria_otro`; 3) seleccionar uno o ambos medios de notificación (include); 4) enviar `POST /api/public/tickets`; 5) validar y anonimizar el contenido, registrar ticket y entregar códigos de ticket y seguimiento; 6) el servicio genera la notificación UC-15. |
-| Flujo alternativo | Archivo opcional → extensión, MIME y tamaño se validan (extend). Entrada inválida, adjunto no permitido o exceso de solicitudes → se rechaza sin guardar datos parciales ni revelar detalles internos. |
+| Flujo alternativo | El denunciante puede pedir apoyo al chatbot para elegir categoría y severidad (extend UC-16). Archivo opcional → extensión, MIME y tamaño se validan (extend). Entrada inválida, adjunto no permitido o exceso de solicitudes → se rechaza sin guardar datos parciales ni revelar detalles internos. |
 | Reglas de negocio | No guardar ni exponer identidad, email, IP, user-agent o JWT del emisor; tampoco asociar ticket a una cuenta aunque la persona decida identificarse. El correo configurado notifica al equipo, no al denunciante. El canal interno es solo para `encargado`; el endpoint público aplica controles contra abuso y adjuntos restringidos. |
-| Relaciones | «include» Seleccionar medio de notificación; «extend» Adjuntar archivos; «include» UC-15. |
-| Postcondición | Ticket trazable por código, fecha y estado, sin vínculo identificatorio con el emisor. |
+| Relaciones | «include» Seleccionar medio de notificación; «extend» Adjuntar archivos; «extend» UC-16; «include» UC-15. |
+| Postcondición | Ticket trazable por código, fecha y estado, sin vínculo identificatorio con el emisor; el hito de creación queda en la bitácora de auditoría (UC-17). |
 
 #### UC-12 — Gestionar bandeja de tickets
 
@@ -241,9 +247,9 @@ flowchart LR
 |---|---|
 | Actor | Funcionario del hospital / denunciante anónimo (sin autenticación). |
 | Precondición | Disponer del código de seguimiento aleatorio entregado al registrar ticket. |
-| Flujo principal | 1) Ingresar el código; 2) consultar `GET /api/public/tickets/{codigo_seguimiento}`; 3) ver solo código de ticket, fecha de registro y estado actual. |
+| Flujo principal | 1) Ingresar el código; 2) consultar `GET /api/public/tickets/{codigo_seguimiento}`; 3) ver solo código de ticket, fecha de registro, estado actual y la línea de tiempo pública del caso (hitos como «Reporte recibido», «Estado actualizado a …» y «Derivado a gestión formal de incidentes»). |
 | Flujo alternativo | Código inexistente o inválido → respuesta genérica sin detalles del ticket ni pistas sobre su existencia. |
-| Reglas de negocio | Consulta anónima sin JWT. No exponer descripción, adjuntos, identidad, notas internas ni datos de ciberseguridad; proteger el código de seguimiento contra enumeración. |
+| Reglas de negocio | Consulta anónima sin JWT. No exponer descripción, adjuntos, identidad, notas internas ni datos de ciberseguridad; proteger el código de seguimiento contra enumeración. La consulta queda registrada en la bitácora como evento del «denunciante» sin identidad, una vez por ventana de 10 minutos. |
 | Postcondición | El solicitante obtiene únicamente el estado trazable del ticket asociado al código. |
 
 #### UC-15 — Notificar al equipo de ciberseguridad
@@ -257,6 +263,30 @@ flowchart LR
 | Reglas de negocio | El correo contiene solo código, tipo, severidad y enlace a bandeja, nunca contenido sensible. Configuración SMTP institucional en `SGSI_SMTP_*`. |
 | Postcondición | El equipo recibe aviso por los medios seleccionados y existe trazabilidad del resultado sin añadir identidad al ticket. |
 
+
+#### UC-16 — Asistir la categoría y la severidad percibida con un chatbot
+
+| Campo | Detalle |
+|---|---|
+| Actor | Funcionario del hospital / denunciante anónimo (sin autenticación). |
+| Precondición | Formulario público `/reportar` abierto; el denunciante pulsa «Pedir ayuda». |
+| Flujo principal | 1) El asistente lee la descripción del hecho (o pide más detalle si es muy breve); 2) sugiere una categoría de la taxonomía del formulario; 3) formula hasta 4 preguntas guiadas con respuestas «Sí / No / No lo sé» (datos de pacientes, servicio asistencial crítico, hecho en curso, alcance múltiple y, si aplica, interacción con enlaces/credenciales); 4) estima la severidad percibida —baja, media, alta o crítica— combinando el riesgo base de la categoría con los factores confirmados y explica sus motivos; 5) el denunciante pulsa «Aplicar al formulario» para fijar categoría y severidad, o las ajusta manualmente. |
+| Flujo alternativo | Relato sin coincidencias → sugiere `otros` con confianza baja. Servicio de IA externo no disponible → vuelve automáticamente al motor de reglas local. Exceso de solicitudes → rechazo 429. |
+| Reglas de negocio | La sugerencia es orientativa; la decisión final es del denunciante y el equipo reevalúa el caso. El endpoint `POST /api/public/tickets/asistente` es *stateless*: no guarda ni registra la conversación, no usa JWT ni identifica al emisor y tiene límite de tasa propio. Proveedor `local` por defecto (el texto no sale del hospital); el proveedor `llm` es opcional (API compatible con OpenAI) y enmascara correos, RUT, teléfonos e IP antes de enviar. |
+| Relación | «extend» UC-11. |
+| Postcondición | Formulario con categoría y severidad sugeridas; al enviar, el ticket guarda solo la comparación «sugerido vs. enviado» en la bitácora (UC-17), nunca el diálogo. |
+
+#### UC-17 — Auditar y dar seguimiento interno a un ticket
+
+| Campo | Detalle |
+|---|---|
+| Actor | Encargado de Ciberseguridad (`encargado`); el sistema registra los eventos automáticamente. |
+| Precondición | Ticket registrado; sesión activa con rol `encargado` para consultar la bitácora. |
+| Flujo principal | 1) El sistema agrega a `ticket_auditoria` un evento por cada hito: `ticket_creado`, `asistente_utilizado`, `seguimiento_consultado`, `ticket_consultado`, `adjunto_descargado`, `estado_cambiado`, `notas_actualizadas` y `convertido_a_incidente`; 2) cada evento guarda actor (`equipo` con su usuario, `sistema` o `denunciante` genérico), fecha, detalle y un *hash* HMAC-SHA256 encadenado con el evento previo; 3) el encargado abre el detalle del ticket y revisa la sección «Auditoría y seguimiento» (`GET /api/tickets/{id}/auditoria`); 4) el sistema verifica la cadena y muestra «Bitácora íntegra» o «Bitácora alterada»; 5) los eventos con texto público alimentan la línea de tiempo que ve el denunciante en UC-14. |
+| Flujo alternativo | Cadena rota (evento editado o eliminado en la BD) → la verificación indica «Bitácora alterada». Rol distinto de `encargado` → acceso denegado (403). Lecturas repetidas del mismo actor en 10 minutos se registran una sola vez. |
+| Reglas de negocio | Anonimato: del denunciante no se almacena identidad, IP ni user-agent; su seguimiento es el propio ticket y su código privado. Las notas internas no se copian a la bitácora. Los accesos del equipo al contenido y adjuntos quedan trazados con el funcionario responsable. |
+| Relación | «include» UC-12 — Gestionar bandeja de tickets. |
+| Postcondición | Historial completo, atribuible al equipo y verificable del ciclo de vida del ticket, sin comprometer al denunciante. |
 
 ---
 
@@ -286,7 +316,9 @@ flowchart TB
         ROUTERS["Routers de negocio: controles · evidencias · incidentes · madurez · terceros · personas · reportes"]
         USERS["Router usuarios (/api/usuarios): solo admin_sistema"]
         TICKETS["Router tickets (/api/tickets): bandeja, detalle y gestión; solo encargado"]
-        PUBLIC["Router public_tickets (/api/public/tickets): formulario y consulta anónimos"]
+        PUBLIC["Router public_tickets (/api/public/tickets): formulario, consulta y asistente anónimos"]
+        BOT["Módulo asistente.py: chatbot de categoría y severidad (local / LLM opcional)"]
+        AUDIT["Módulo auditoria_tickets.py: bitácora con hash encadenado"]
         SEC["security.py: JWT + PBKDF2 · deps.py: RBAC"]
         SVC["services.py: plazos legales + madurez"]
         NOTIFY["Servicio notificaciones: bandeja interna + envío SMTP"]
@@ -298,6 +330,7 @@ flowchart TB
         FS[("Sistema de archivos restringido: evidencias y adjuntos")]
     end
     SMTP[("SMTP institucional externo")]
+    LLM[("API LLM compatible con OpenAI (opcional)")]
 
     PAGES --> CLIENT
     CLIENT --> AUTH
@@ -311,12 +344,17 @@ flowchart TB
     ROUTERS --> SVC
     TICKETS --> NOTIFY
     PUBLIC --> NOTIFY
+    PUBLIC --> BOT
+    PUBLIC --> AUDIT
+    TICKETS --> AUDIT
+    AUDIT --> ORM
     ROUTERS --> ORM
     USERS --> ORM
     TICKETS --> ORM
     PUBLIC --> ORM
     NOTIFY --> ORM
     NOTIFY -->|"correo institucional; datos mínimos"| SMTP
+    BOT -.->|"opcional: texto enmascarado"| LLM
     ORM --> DB
     ROUTERS -->|"evidencias"| FS
     TICKETS -->|"adjuntos restringidos"| FS
@@ -327,18 +365,20 @@ flowchart TB
 | Componente | Tipo | Responsabilidad |
 |---|---|---|
 | Páginas SPA | Frontend | Interfaz de módulos existentes, Usuarios (solo `admin_sistema`), Tickets (solo `encargado`) y Reportar (público, sin inicio de sesión). |
-| Componentes UI | Frontend | Elementos reutilizables (Layout, Modal, Badge) y gráficos Recharts. |
+| Componentes UI | Frontend | Elementos reutilizables (Layout, Modal, Badge, AsistenteReporte —chat del formulario público—) y gráficos Recharts. |
 | Cliente HTTP `api.ts` | Frontend | Peticiones a rutas privadas adjuntando JWT; creación y consulta pública de tickets sin token. |
 | Router `auth` | Backend | Inicio de sesión y consulta del usuario autenticado. |
 | Routers de negocio | Backend | Endpoints por módulo: `controles`, `evidencias`, `incidentes`, `madurez`, `terceros`, `personas` y `reportes`. |
 | Router `usuarios` | Backend | Administración de cuentas, roles, estado, restablecimiento y consulta de auditoría; acceso exclusivo de `admin_sistema`. |
 | Router `tickets` | Backend | Bandeja y gestión autenticada de tickets; acceso exclusivo de `encargado`. |
-| Router `public_tickets` | Backend | Creación, consulta de categorías y consulta de estado por código, sin autenticación y sin identidad del emisor. |
+| Router `public_tickets` | Backend | Creación, consulta de categorías, consulta de estado por código (con línea de tiempo pública) y endpoint del asistente, sin autenticación y sin identidad del emisor. |
+| Módulo `asistente.py` | Backend | Chatbot *stateless* que sugiere categoría y severidad percibida: motor de reglas local (por defecto) y proveedor LLM opcional con enmascaramiento de datos personales y *fallback* local. |
+| Módulo `auditoria_tickets.py` | Backend | Bitácora de auditoría de tickets: registro de eventos con HMAC encadenado, verificación de integridad y línea de tiempo pública. |
 | `security.py` + `deps.py` | Backend | Hash de contraseñas, emisión/verificación JWT y control RBAC; deniega tickets a todo rol salvo `encargado`. |
 | `services.py` | Backend | Reglas de negocio: plazos legales de incidentes y cálculo de madurez. |
 | Servicio `notificaciones` | Backend | Genera avisos internos en bandeja y correos SMTP institucionales con contenido mínimo; fallo SMTP no impide crear tickets. |
 | ORM (`models.py` + `schemas.py`) | Backend | Mapeo de entidades a tablas y validación de esquemas (Pydantic). |
-| Base de datos | Datos | Persistencia relacional de las 10 tablas, incluida auditoría de usuarios y ticketera. |
+| Base de datos | Datos | Persistencia relacional de las 11 tablas, incluida auditoría de usuarios, ticketera y `ticket_auditoria`. |
 | Sistema de archivos | Datos | Almacena evidencias y adjuntos en ubicaciones separadas y restringidas. |
 | Relay SMTP institucional | Sistema externo | Entrega avisos al buzón/lista del equipo de ciberseguridad; no recibe descripción ni adjuntos del ticket. |
 
@@ -348,7 +388,7 @@ flowchart TB
 
 | Archivo | Diagrama |
 |---|---|
-| `04_uml/04a_uml_casos_de_uso.drawio` | Casos de uso UC-01 a UC-15, cinco roles autenticados, actor público anónimo y relaciones «include»/«extend» |
+| `04_uml/04a_uml_casos_de_uso.drawio` | Casos de uso UC-01 a UC-17 (UC-16 y UC-17 pendientes de dibujar en el `.drawio`), cinco roles autenticados, actor público anónimo y relaciones «include»/«extend» |
 | `04_uml/04b_uml_componentes.drawio` | Componentes (3 capas con interfaces) |
 
 > **Nota:** los archivos `.drawio` usan formas estándar para una edición ágil. Para notación UML

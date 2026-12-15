@@ -277,12 +277,68 @@ class TicketPublicCreated(BaseModel):
     mensaje: str
 
 
+class TicketPublicEvento(BaseModel):
+    descripcion: str
+    fecha: datetime
+
+
 class TicketPublicEstado(BaseModel):
     codigo: str
     tipo: TipoTicket
     estado: EstadoTicket
     creado_en: datetime
     actualizado_en: Optional[datetime] = None
+    historial: List[TicketPublicEvento] = []
+
+
+class TicketAuditoriaOut(BaseModel):
+    id: int
+    evento: str
+    actor_tipo: str
+    actor_username: Optional[str] = None
+    detalle: str = ""
+    visible_denunciante: bool
+    creado_en: datetime
+
+
+class TicketAuditoriaResponse(BaseModel):
+    integridad_ok: bool
+    eventos: List[TicketAuditoriaOut]
+
+
+class AsistenteMensaje(BaseModel):
+    rol: str = Field(pattern="^(usuario|asistente)$")
+    contenido: str = Field(max_length=2000)
+    pregunta_id: Optional[str] = Field(default=None, max_length=40)
+
+
+class AsistenteRequest(BaseModel):
+    descripcion: str = Field(default="", max_length=10000)
+    mensajes: List[AsistenteMensaje] = Field(default=[], max_length=30)
+
+
+class AsistenteAlternativa(BaseModel):
+    categoria: CategoriaTicket
+    categoria_label: str
+
+
+class AsistenteSugerencia(BaseModel):
+    categoria: CategoriaTicket
+    categoria_label: str
+    severidad: Severidad
+    severidad_label: str
+    confianza: str
+    motivos: List[str] = []
+    alternativas: List[AsistenteAlternativa] = []
+
+
+class AsistenteResponse(BaseModel):
+    respuesta: str
+    pregunta_id: Optional[str] = None
+    opciones: List[str] = []
+    sugerencia: Optional[AsistenteSugerencia] = None
+    completo: bool
+    proveedor: str
 
 
 class TicketAdjuntoOut(BaseModel):

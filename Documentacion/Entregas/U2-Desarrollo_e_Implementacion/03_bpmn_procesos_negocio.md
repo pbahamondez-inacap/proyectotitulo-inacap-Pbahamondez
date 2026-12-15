@@ -265,12 +265,15 @@ flowchart TD
 
 Un funcionario del hospital o denunciante accede al formulario público sin autenticación, completa tipo (denuncia o reporte), categoría, descripción, sistema/área, fecha y hora aproximadas, severidad percibida y, opcionalmente, adjuntos. La categoría `Otros` exige texto libre. El sistema valida los datos y archivos, aplica límites de solicitudes y descarta identidad, IP, user-agent y token del emisor; registra un ticket trazable mediante código, fecha y estado, y entrega un código de seguimiento. Se envía aviso al equipo de ciberseguridad por los medios seleccionados (correo SMTP institucional y/o bandeja); el correo contiene solo metadatos mínimos. Únicamente `encargado` puede revisar el contenido confidencial, cambiar estados y decidir su cierre o derivación a un incidente P2. La consulta pública del estado por código no revela datos sensibles.
 
+**Cambio 15-12-2026 (asistente y auditoría):** al completar la descripción, el denunciante puede pedir apoyo a un **asistente conversacional** (chatbot) que sugiere la categoría y la severidad percibida (baja, media, alta o crítica) mediante preguntas guiadas; el denunciante acepta, ajusta o ignora la sugerencia y la conversación no se almacena. Además, cada hito del ticket (creación, uso del asistente, consulta de seguimiento, lectura del detalle, descarga de adjuntos, cambios de estado y derivación) se registra en una **bitácora de auditoría** encadenada por *hash* que identifica al funcionario del equipo pero nunca al denunciante; el denunciante ve en su consulta una línea de tiempo con los hitos públicos.
+
 #### Actores
 
 | Actor | Tipo | Responsabilidad |
 |---|---|---|
 | Funcionario del hospital / denunciante | Actor externo no autenticado | Enviar denuncia o reporte de forma anónima por el formulario público |
-| Sistema SGSI / Ticketera | Carril (sistema) | Validar, anonimizar, registrar el ticket, notificar y emitir código de seguimiento |
+| Sistema SGSI / Ticketera | Carril (sistema) | Validar, anonimizar, registrar el ticket, notificar, emitir código de seguimiento y registrar la auditoría |
+| Asistente de apoyo (chatbot) | Servicio del sistema (sin identidad) | Sugerir categoría y severidad percibida mediante preguntas guiadas; no persiste la conversación |
 | Encargado de Ciberseguridad | Carril (interno) | Revisar contenido, gestionar estados, cerrar o convertir en incidente |
 
 #### Subprocesos
@@ -283,7 +286,9 @@ Un funcionario del hospital o denunciante accede al formulario público sin aute
 | S5.4 Notificar equipo | Usar correo institucional y/o bandeja interna según selección; mantener creación ante falla SMTP |
 | S5.5 Analizar ticket | Revisar confidencialmente y gestionar el ciclo registrado → en análisis → derivado a incidente/cerrado |
 | S5.6 Derivar a incidente | Crear incidente formal según ANCI y continuar el proceso P2 |
-| S5.7 Consultar estado | Permitir consulta pública por código de seguimiento sin datos sensibles |
+| S5.7 Consultar estado | Permitir consulta pública por código de seguimiento sin datos sensibles y mostrar la línea de tiempo pública del caso |
+| S5.8 Asistir al denunciante | Conversar con el asistente para sugerir categoría y severidad; el denunciante decide si aplica la sugerencia |
+| S5.9 Auditar el ticket | Registrar cada hito con actor (equipo/sistema/denunciante genérico), fecha y *hash* encadenado; verificar la integridad desde la bandeja |
 
 #### Diagrama (Mermaid)
 
@@ -292,7 +297,11 @@ flowchart TD
     subgraph REP["Actor externo: Funcionario / denunciante anónimo"]
         S5([Inicio]) --> R1[Acceder al formulario público sin autenticación]
         R1 --> R2[Completar tipo, categoría, descripción, área, fecha y severidad]
-        R2 --> G1{¿Adjuntar archivos?}
+        R2 --> AS{¿Pedir ayuda al asistente?}
+        AS -- Sí --> AS1[Conversar con el asistente: sugiere categoría y severidad]
+        AS1 --> AS2[Aplicar o ajustar la sugerencia]
+        AS -- No --> G1
+        AS2 --> G1{¿Adjuntar archivos?}
         G1 -- Sí --> R3[Adjuntar archivos opcionales]
         G1 -- No --> R4[Enviar formulario]
         R3 --> R4
@@ -300,11 +309,12 @@ flowchart TD
     subgraph SIS["Carril: Sistema SGSI / Ticketera"]
         V1[Validar campos, categoría y adjuntos] --> A1[Descartar identidad, IP, user-agent y token]
         A1 --> T1[Registrar ticket con código, fecha y estado]
-        T1 --> N1[Notificar por SMTP institucional y/o bandeja]
+        T1 --> AU[Registrar eventos en la bitácora de auditoría con hash encadenado]
+        AU --> N1[Notificar por SMTP institucional y/o bandeja]
         N1 --> C1[Entregar código de seguimiento]
     end
     subgraph ENC["Carril: Encargado de Ciberseguridad"]
-        E1[Revisar ticket confidencial en la bandeja] --> G2{¿Se convierte en incidente?}
+        E1[Revisar ticket confidencial y su bitácora de auditoría] --> G2{¿Se convierte en incidente?}
         G2 -- No --> E2[Cerrar ticket o continuar su análisis] --> E3([Fin])
         G2 -- Sí --> E4[Convertir a incidente formal y continuar P2] --> E5([Fin])
     end

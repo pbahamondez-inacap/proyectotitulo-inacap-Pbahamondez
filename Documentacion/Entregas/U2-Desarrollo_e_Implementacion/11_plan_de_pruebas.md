@@ -84,7 +84,7 @@ unitarias, de integración, de sistema, de aceptación (UAT) y no funcionales (s
 |---|---|---|
 | CP-17 | Rendimiento API | p95 ≤ 500 ms en operaciones CRUD típicas |
 | CP-18 | Carga concurrente | ≥ 10 usuarios simultáneos sin degradación |
-| CP-19 | Seguridad general | El acceso anónimo se deniega para todos los recursos salvo el formulario público de tickets, sus categorías y la consulta de estado por código; RBAC aplicado; contraseñas con hash PBKDF2 |
+| CP-19 | Seguridad general | El acceso anónimo se deniega para todos los recursos salvo el formulario público de tickets, sus categorías, el asistente de apoyo y la consulta de estado por código; RBAC aplicado; contraseñas con hash PBKDF2 |
 
 ### Módulo Usuarios
 
@@ -113,12 +113,34 @@ unitarias, de integración, de sistema, de aceptación (UAT) y no funcionales (s
 | CP-35 | Convertir ticket en incidente | Como `encargado`, derivar ticket a incidente y completar taxonomía ANCI | Incidente vinculado; ticket pasa a `derivado_a_incidente`; se calculan plazos legales de 3 h, 72 h o 15 días según corresponda |
 | CP-36 | Validar adjuntos | Enviar archivos permitidos y luego un tipo no permitido o que exceda el límite configurado | Archivos válidos aceptados; tipo/tamaño inválido rechazado sin exponer ruta interna |
 | CP-37 | Limitar abuso del formulario | Superar el umbral configurado de solicitudes públicas | Rate limiting bloquea o ralentiza solicitudes excedentes sin afectar tickets válidos |
-| CP-38 | Consultar estado por código | Consultar con código de seguimiento válido e inválido | Se informa solo estado/código; nunca identidad, descripción ni datos sensibles del ticket |
+| CP-38 | Consultar estado por código | Consultar con código de seguimiento válido e inválido | Se informa solo estado/código/fechas y la línea de tiempo pública; nunca identidad, descripción ni datos sensibles del ticket |
+
+### Chatbot de apoyo del formulario público (cambio 15-12-2026)
+
+| ID | Caso | Pasos | Resultado esperado |
+|---|---|---|---|
+| CP-39 | Sugerir categoría y formular preguntas guiadas | En `/reportar`, escribir un relato de phishing y pulsar «Pedir ayuda» | El asistente sugiere `phishing` y pregunta con opciones «Sí / No / No lo sé»; no exige datos personales |
+| CP-40 | Estimar severidad según las respuestas | Repetir con un relato de ransomware respondiendo «Sí» a todas las preguntas y con un relato de phishing respondiendo «No» | Ransomware con factores confirmados → severidad `critica`; phishing sin factores → `baja`; los motivos se explican en lenguaje claro |
+| CP-41 | Relato insuficiente o sin coincidencias | Enviar «hola» y luego un relato ambiguo | Con relato breve el asistente pide más detalle y no sugiere; con relato ambiguo sugiere `otros` con confianza baja |
+| CP-42 | Aplicar la sugerencia al formulario | Pulsar «Aplicar al formulario» y luego modificar manualmente categoría/severidad antes de enviar | Los campos se completan y siguen siendo editables; la decisión final es del denunciante |
+| CP-43 | Privacidad y anonimato del asistente | Usar el asistente con la sesión autenticada abierta, revisar BD y logs; activar el proveedor LLM simulado con un relato que contiene correo, RUT, teléfono e IP; simular caída del proveedor | La conversación no se guarda ni aparece en logs; el texto enviado al LLM está enmascarado; ante falla del LLM responde el motor local |
+| CP-44 | Límite de solicitudes y validación del asistente | Superar el umbral de `SGSI_PUBLIC_ASSISTANT_RATE_LIMIT` y enviar un rol de mensaje inválido | HTTP 429 al exceder el umbral; HTTP 422 con entrada inválida |
+
+### Auditoría y seguimiento de tickets (cambio 15-12-2026)
+
+| ID | Caso | Pasos | Resultado esperado |
+|---|---|---|---|
+| CP-45 | Registrar creación y uso del asistente | Crear ticket usando el asistente y modificando la severidad sugerida; abrir la bitácora como `encargado` | Eventos `ticket_creado` (actor `denunciante`, sin usuario) y `asistente_utilizado` con la comparación «sugerido vs. enviado»; la conversación no figura |
+| CP-46 | Auditar acciones del equipo | Como `encargado`: abrir detalle, descargar adjunto, pasar a «en análisis» con notas, convertir en incidente | Un evento por acción con el usuario del equipo, fecha y detalle; las notas no se copian; lecturas repetidas en 10 min se registran una vez |
+| CP-47 | Línea de tiempo pública sin identidad | Consultar el seguimiento con el código privado tras cambios de estado | El denunciante ve solo hitos genéricos («Reporte recibido…», «Estado actualizado a…»); no aparecen usuarios del equipo, asistente ni notas; su consulta queda auditada sin identidad |
+| CP-48 | Restringir la bitácora | Llamar `GET /api/tickets/{id}/auditoria` sin token y con cada rol distinto de `encargado` | HTTP 401 sin token; HTTP 403 para los demás roles |
+| CP-49 | Detectar alteración de la bitácora | Modificar directamente en la BD el detalle de un evento y consultar la bitácora | `integridad_ok = false` y la interfaz muestra «Bitácora alterada» |
+| CP-50 | Verificar que la bitácora no guarda identidad | Revisar el esquema de `ticket_auditoria` y su contenido tras varias operaciones | Sin columnas de IP, user-agent ni identificador del denunciante; la única FK a `usuarios` corresponde al funcionario del equipo |
 
 ## 11.5 Criterios de entrada y salida
 
 - **Entrada:** compilación y validaciones estáticas sin errores; BD desechable cargada con datos ficticios; cinco cuentas de prueba disponibles, incluida `admin.sistema`; SMTP simulado operativo; almacenamiento de adjuntos aislado; límites de solicitudes del endpoint público configurados.
-- **Salida:** CP-01 a CP-16 y CP-20 a CP-38 funcionales críticos aprobados; anonimato, controles de acceso, rate limiting y validación de adjuntos verificados; defectos severos corregidos y re-ejecutados; aprobación UAT del Encargado de Ciberseguridad. CP-17 a CP-19 se aprueban según sus criterios no funcionales.
+- **Salida:** CP-01 a CP-16 y CP-20 a CP-50 funcionales críticos aprobados; anonimato, controles de acceso, rate limiting y validación de adjuntos verificados; defectos severos corregidos y re-ejecutados; aprobación UAT del Encargado de Ciberseguridad. CP-17 a CP-19 se aprueban según sus criterios no funcionales.
 
 ## 11.6 Matriz de trazabilidad (requisito ↔ prueba)
 
@@ -132,12 +154,14 @@ unitarias, de integración, de sistema, de aceptación (UAT) y no funcionales (s
 | Exportar reportes | CP-16 |
 | Gestionar usuarios, roles y auditoría | CP-20 a CP-26 |
 | Crear, notificar y gestionar tickets de forma confidencial | CP-27 a CP-36 |
-| Protección del canal público y consulta anónima | CP-29, CP-36 a CP-38 |
-| Rendimiento y seguridad | CP-17, CP-18, CP-19, CP-25, CP-29, CP-33, CP-36, CP-37 |
+| Asistir al denunciante con chatbot (categoría y severidad percibida) | CP-39 a CP-44 |
+| Auditoría y seguimiento interno del ticket sin comprometer la identidad | CP-45 a CP-50 |
+| Protección del canal público y consulta anónima | CP-29, CP-36 a CP-38, CP-43, CP-44, CP-47 |
+| Rendimiento y seguridad | CP-17, CP-18, CP-19, CP-25, CP-29, CP-33, CP-36, CP-37, CP-43, CP-44, CP-48 a CP-50 |
 
 ## 11.7 Herramientas de prueba
 
 - **Swagger UI** (`/docs`) para pruebas manuales de la API.
-- **Pytest** (pruebas unitarias/integración del backend).
+- **Pytest** (pruebas unitarias/integración del backend): `tests/test_tickets.py` (CP-27 a CP-38) y `tests/test_asistente_auditoria.py` (CP-39 a CP-41, CP-43 a CP-50); CP-42 se valida manualmente en la SPA.
 - **Vitest / Testing Library** (pruebas de componentes frontend).
 - Navegador para validación manual de la SPA.

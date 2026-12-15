@@ -87,18 +87,28 @@ se limita a `encargado`, con separación de funciones y mínimo privilegio.
 **Motivo:** 8.15 respalda el registro y monitoreo de actividad, aplicado a la auditoría de altas, cambios
 y bajas de usuarios; 6.5 orienta responsabilidades ante término o cambio de funciones, materializadas
 en la deshabilitación lógica oportuna de cuentas sin borrar su historial. Los registros no deben
-contener contraseñas ni datos identificadores del emisor del formulario público.
+contener contraseñas ni datos identificadores del emisor del formulario público. Se extiende a la
+bitácora `ticket_auditoria` (cambio 15-12-2026): registra cada acceso y gestión del equipo sobre un ticket
+con usuario, fecha y *hash* HMAC encadenado para evidenciar alteraciones (integridad de registros), sin
+guardar IP, user-agent ni identidad del denunciante.
 
 ### N14 — OWASP ASVS / OWASP API Security
 **Motivo:** ASVS orienta la verificación de autenticación, autorización y manejo de archivos; OWASP API
 Security guía la validación de entradas, autorización a nivel de función/objeto, protección frente a
 rate abuse y asignación masiva. Para el formulario público se aplican límites de solicitudes, validación
-estricta, sanitización y controles de tipo/tamaño de adjuntos.
+estricta, sanitización y controles de tipo/tamaño de adjuntos. El endpoint del asistente (chatbot) tiene su
+propio límite de solicitudes, valida roles y longitudes de los mensajes y no confía en datos del cliente para
+decisiones de seguridad. Frente al riesgo de enviar relatos de denuncias a terceros (OWASP LLM Top 10: divulgación
+de información sensible), el motor local es el valor por defecto y el proveedor LLM es opt-in con enmascaramiento.
 
 ### N15 — Ley N.º 21.719 / Ley N.º 19.628
 **Motivo:** el principio de minimización exige no solicitar ni registrar datos identificatorios de quien
 utiliza el formulario público. La tabla `tickets` no mantiene FK a usuarios; tampoco se registran token,
 IP ni user-agent del emisor. Los datos de contacto internos del SGSI se mantienen sujetos a acceso mínimo.
+El asistente de apoyo es *stateless* (la conversación no se almacena ni registra), advierte al usuario que no
+ingrese nombre, RUT ni contraseñas y, si se habilita un proveedor externo, enmascara correos, RUT, teléfonos e IP
+antes de enviar el texto; esto evita transferir datos personales a terceros sin necesidad. La decisión de
+habilitar un LLM externo debe evaluarse con el área jurídica y de TI del hospital.
 
 > **Validación jurídica:** el canal de ticketera es un canal de reporte de ciberseguridad y no sustituye
 > los canales formales de denuncia laboral o funcionaria. El alcance y los textos informativos del
@@ -113,6 +123,8 @@ IP ni user-agent del emisor. Los datos de contacto internos del SGSI se mantiene
 | Módulo de incidentes | N3, N11 |
 | Ticketera y conversión a incidente | N3, N7, N11, N14, N15 |
 | Formulario público y adjuntos | N4, N7, N14, N15 |
+| Asistente (chatbot) del formulario público | N4, N7, N14, N15 |
+| Auditoría de tickets (`ticket_auditoria`) | N11, N13, N15 |
 | Administración de usuarios y auditoría | N4, N12, N13, N15 |
 | Autenticación y RBAC | N4, N7, N10, N12 |
 | Diseño y calidad del software | N5, N6 |

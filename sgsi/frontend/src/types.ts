@@ -111,12 +111,58 @@ export interface PublicTicketResponse {
   mensaje: string
 }
 
+export interface TicketEventoPublico {
+  descripcion: string
+  fecha: string
+}
+
 export interface TicketSeguimiento {
   codigo: string
   tipo: TipoTicket
   estado: EstadoTicket
   creado_en: string
   actualizado_en: string
+  historial: TicketEventoPublico[]
+}
+
+export interface TicketAuditoriaEvento {
+  id: number
+  evento: string
+  actor_tipo: 'denunciante' | 'equipo' | 'sistema'
+  actor_username: string | null
+  detalle: string
+  visible_denunciante: boolean
+  creado_en: string
+}
+
+export interface TicketAuditoria {
+  integridad_ok: boolean
+  eventos: TicketAuditoriaEvento[]
+}
+
+export interface AsistenteMensaje {
+  rol: 'usuario' | 'asistente'
+  contenido: string
+  pregunta_id?: string | null
+}
+
+export interface AsistenteSugerencia {
+  categoria: string
+  categoria_label: string
+  severidad: Severidad
+  severidad_label: string
+  confianza: 'alta' | 'media' | 'baja'
+  motivos: string[]
+  alternativas: { categoria: string; categoria_label: string }[]
+}
+
+export interface AsistenteRespuesta {
+  respuesta: string
+  pregunta_id: string | null
+  opciones: string[]
+  sugerencia: AsistenteSugerencia | null
+  completo: boolean
+  proveedor: 'local' | 'llm'
 }
 
 export interface Notificacion {

@@ -1,6 +1,7 @@
 """Población inicial de datos de demostración (no usar en producción)."""
 from datetime import timedelta
 
+from . import auditoria_tickets
 from .database import Base, SessionLocal, engine
 from .models import (
     CategoriaTicket,
@@ -55,6 +56,10 @@ def _asegurar_modulos_usuarios_y_tickets(db) -> None:
     for demo in demos:
         ticket = crear_ticket(db, canal_origen="publico", notificar_bandeja=True,
                               notificar_correo=False, **demo)
+        auditoria_tickets.registrar(
+            db, ticket, auditoria_tickets.TICKET_CREADO, "Recibido por el canal público (demo).",
+            actor_tipo="denunciante", publico="Reporte recibido por el equipo de ciberseguridad.",
+        )
         crear_notificaciones(db, ticket)
         db.commit()
     print("Tickets demo creados: 3")

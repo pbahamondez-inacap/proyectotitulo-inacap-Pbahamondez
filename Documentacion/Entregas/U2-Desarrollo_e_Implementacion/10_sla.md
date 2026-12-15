@@ -54,9 +54,11 @@ Los valores son una **propuesta referencial** a validar con el mandante.
 | Acuse de recibo y primera revisión de un ticket | Pasar a `en_analisis` en ≤ 24 h hábiles desde el registro | Equipo de ciberseguridad (`encargado`); se registra el cambio de estado |
 | Ticket de severidad percibida alta o crítica | Primera atención en ≤ 4 h hábiles | Prioridad en la bandeja; si se determina incidente reportable, aplican además los plazos legales del KPI-03 |
 | Tickets gestionados dentro de SLA | ≥ 90 % | Medición mensual según KPI-10; no reemplaza obligaciones legales de reporte |
+| Disponibilidad del asistente de apoyo | Mismo horario y objetivo del formulario público; si el asistente falla, el formulario sigue operativo de forma manual | Equipo técnico; el proveedor LLM opcional tiene *timeout* y *fallback* al motor local |
+| Integridad de la bitácora de auditoría de tickets | Verificación íntegra (`integridad_ok`) en el 100 % de los tickets revisados | `encargado`; una bitácora alterada se trata como incidente del SGSI (Entregable 15) |
 | Baja de usuario desvinculado | Deshabilitación lógica en ≤ 1 día hábil desde la solicitud | `admin_sistema`; no se elimina el usuario ni su auditoría |
 
-La creación pública y la consulta de categorías no requieren autenticación ni deben registrar identidad del emisor. La gestión de la bandeja, el cambio de estado y la conversión a incidente requieren autenticación y rol `encargado`; `admin_sistema` no accede al contenido de tickets.
+La creación pública, el asistente de apoyo y la consulta de categorías no requieren autenticación ni deben registrar identidad del emisor. La gestión de la bandeja, el cambio de estado y la conversión a incidente requieren autenticación y rol `encargado`; `admin_sistema` no accede al contenido de tickets.
 
 ## 10.4 Respaldo, recuperación (RTO/RPO) y continuidad
 

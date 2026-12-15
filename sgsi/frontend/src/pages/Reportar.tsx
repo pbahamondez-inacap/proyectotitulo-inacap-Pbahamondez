@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import PublicLayout from '../components/PublicLayout'
+import AsistenteReporte from '../components/AsistenteReporte'
 import { publicTicketsApi } from '../api'
 import { fromLocalInput } from '../helpers'
-import type { CategoriaOption, PublicTicketResponse, TicketCatalogo, TipoTicket } from '../types'
+import type { AsistenteSugerencia, CategoriaOption, PublicTicketResponse, TicketCatalogo, TipoTicket } from '../types'
 
 const ALLOWED_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.txt', '.eml', '.msg', '.docx', '.xlsx', '.csv']
 const FALLBACK_CATALOG: TicketCatalogo = {
@@ -39,12 +40,18 @@ export default function Reportar() {
   const [notificarBandeja, setNotificarBandeja] = useState(true)
   const [files, setFiles] = useState<File[]>([])
   const [website, setWebsite] = useState('')
+  const [sugerencia, setSugerencia] = useState<AsistenteSugerencia | null>(null)
   const [response, setResponse] = useState<PublicTicketResponse | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => { void publicTicketsApi.categories().then(setCatalog) }, [])
+
+  function applySuggestion(sug: AsistenteSugerencia) {
+    if (catalog.categorias.some((option) => option.value === sug.categoria)) setCategoria(sug.categoria)
+    setSeveridad(sug.severidad)
+  }
 
   function updateFiles(selected: FileList | null) {
     if (!selected) return
@@ -95,6 +102,10 @@ export default function Reportar() {
     form.set('notificar_correo', String(notificarCorreo))
     form.set('notificar_bandeja', String(notificarBandeja))
     form.set('website', website)
+    if (sugerencia) {
+      form.set('asistente_categoria', sugerencia.categoria)
+      form.set('asistente_severidad', sugerencia.severidad)
+    }
     files.forEach((file) => form.append('archivos', file))
     try {
       setResponse(await publicTicketsApi.create(form))
@@ -128,6 +139,7 @@ export default function Reportar() {
     setNotificarCorreo(false)
     setNotificarBandeja(true)
     setFiles([])
+    setSugerencia(null)
   }
 
   if (response) return (
@@ -157,6 +169,7 @@ export default function Reportar() {
             <div><label className="field-label" htmlFor="report-category">Categoría <span className="required-mark">*</span></label><select id="report-category" className="input" required value={categoria} onChange={(event) => setCategoria(event.target.value)}>{categoryList.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
             {categoria === 'otros' && <div className="field-full"><label className="field-label" htmlFor="category-other">Especifica la categoría <span className="required-mark">*</span></label><input id="category-other" className="input" value={categoriaOtro} onChange={(event) => setCategoriaOtro(event.target.value)} required placeholder="Describe brevemente la categoría" /></div>}
             <div className="field-full"><label className="field-label" htmlFor="report-description">Descripción del hecho <span className="required-mark">*</span></label><textarea id="report-description" className="input report-description" minLength={20} maxLength={10000} required value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="¿Qué ocurrió? Incluye detalles relevantes como mensajes, alertas o acciones observadas." /><span className="field-hint">Al menos 20 caracteres. No incluyas contraseñas ni datos personales innecesarios. ({descripcion.length}/10000)</span></div>
+            <div className="field-full"><AsistenteReporte descripcion={descripcion} onApply={applySuggestion} onSugerencia={setSugerencia} /></div>
             <div><label className="field-label" htmlFor="system-area">Sistema o área afectada</label><input id="system-area" className="input" value={sistemaArea} onChange={(event) => setSistemaArea(event.target.value)} placeholder="Ej.: correo institucional, Urgencia" /></div>
             <div><label className="field-label" htmlFor="occurred-at">Fecha y hora aproximada</label><input id="occurred-at" className="input" type="datetime-local" value={fechaAprox} onChange={(event) => setFechaAprox(event.target.value)} /></div>
             <div><label className="field-label" htmlFor="severity">Severidad percibida <span className="required-mark">*</span></label><select id="severity" className="input" required value={severidad} onChange={(event) => setSeveridad(event.target.value)}>{catalog.severidades.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>

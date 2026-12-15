@@ -1,4 +1,4 @@
-# 9. Definición de 11 KPI con detalle SMART
+# 9. Definición de 12 KPI con detalle SMART
 
 > **Entregable 9 — Evaluación Sumativa 2 (ES2), Unidad 2 (Desarrollo e Implementación)**
 > **Proyecto:** SGSI — Sistema de Gestión de Seguridad de la Información
@@ -6,7 +6,7 @@
 > **Criterio evaluado:** `2.1.3.9` — Detalle SMART de los indicadores clave de desempeño (KPI) que
 > permitan medir la eficiencia de la solución desarrollada.
 
-Este entregable define **11 KPI** con detalle **SMART** (Específico, Medible, Alcanzable, Relevante y
+Este entregable define **12 KPI** con detalle **SMART** (Específico, Medible, Alcanzable, Relevante y
 Acotado en el tiempo), cada uno vinculado a un módulo concreto del SGSI y a su fuente de datos real.
 
 ---
@@ -26,6 +26,7 @@ Acotado en el tiempo), cada uno vinculado a un módulo concreto del SGSI y a su 
 | KPI-09 | Tiempo medio de primera respuesta a tickets | Ticketera (`tickets`) | ≤ 24 h hábiles |
 | KPI-10 | % de tickets gestionados dentro de SLA | Ticketera (`tickets`) | ≥ 90 % |
 | KPI-11 | Deshabilitación oportuna de cuentas desvinculadas | Usuarios (`auditoria_usuarios`) | 100 % en ≤ 1 día hábil |
+| KPI-12 | Concordancia de la sugerencia del chatbot con la clasificación final del equipo | Ticketera (`ticket_auditoria`) | ≥ 70 % de coincidencia de categoría |
 
 ---
 
@@ -143,6 +144,16 @@ Acotado en el tiempo), cada uno vinculado a un módulo concreto del SGSI y a su 
 | **R** — Relevante | Reduce el riesgo de acceso por cuentas de personas desvinculadas y sustenta la gestión de identidad y derechos de acceso. |
 | **T** — Temporal | Medición por solicitud y consolidado mensual. |
 
+### KPI-12 — Concordancia de la sugerencia del chatbot (cambio 15-12-2026)
+
+| Criterio | Detalle |
+|---|---|
+| **S** — Específico | Porcentaje de tickets creados con apoyo del asistente cuya categoría sugerida coincide con la categoría final que valida el equipo de ciberseguridad (al convertir o cerrar el ticket). Complementa la medición de adopción: tickets con evento `asistente_utilizado` sobre el total de tickets públicos. |
+| **M** — Medible | `(tickets con asistente cuya categoría sugerida = categoría final del equipo / tickets con asistente revisados en el período) × 100`. Fuente: eventos `asistente_utilizado` (comparación «sugerido vs. enviado») de `ticket_auditoria` y categoría vigente en `tickets`. |
+| **A** — Alcanzable | Meta ≥ 70 % con el motor de reglas; las discrepancias alimentan el ajuste de palabras clave del asistente. |
+| **R** — Relevante | Mide si el chatbot mejora la calidad de la categorización y la severidad percibida del canal anónimo sin comprometer la identidad del denunciante. |
+| **T** — Temporal | Consolidado mensual; revisión de las reglas del asistente cada trimestre. |
+
 ---
 
 ## 9.3 Fuente de datos y módulo de origen
@@ -158,6 +169,7 @@ Acotado en el tiempo), cada uno vinculado a un módulo concreto del SGSI y a su 
 | KPI-09 | Ticketera | `tickets.creado_en`, `tickets.estado` y primera transición a `en_analisis` |
 | KPI-10 | Ticketera | `tickets.estado`, fechas de creación y transiciones de gestión |
 | KPI-11 | Usuarios / Auditoría | `auditoria_usuarios` (solicitud y deshabilitación) + estado `activo` |
+| KPI-12 | Ticketera / Auditoría | `ticket_auditoria` (evento `asistente_utilizado`) + `tickets.categoria` |
 
 ---
 

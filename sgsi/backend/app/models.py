@@ -253,6 +253,30 @@ class TicketAdjunto(Base):
     ticket = relationship("Ticket", back_populates="adjuntos")
 
 
+class TicketAuditoria(Base):
+    """Bitácora de seguimiento de un ticket, sin datos del denunciante.
+
+    El actor es el funcionario del equipo (usuario interno) o un tipo genérico ('denunciante', 'sistema');
+    nunca se guarda IP, user-agent ni identidad de quien reporta. Cada registro encadena el HMAC del anterior
+    (``hash_prev`` -> ``hash``) para detectar alteraciones o eliminaciones posteriores.
+    """
+
+    __tablename__ = "ticket_auditoria"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.id"), nullable=False, index=True)
+    evento = Column(String, nullable=False, index=True)
+    actor_tipo = Column(String, nullable=False)  # denunciante / equipo / sistema
+    actor_usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    detalle = Column(Text, default="")
+    detalle_publico = Column(String, nullable=True)  # texto que ve el denunciante; None = solo interno
+    creado_en = Column(DateTime, default=now_naive, index=True)
+    hash_prev = Column(String, default="")
+    hash = Column(String, nullable=False)
+
+    actor_usuario = relationship("Usuario")
+
+
 class Notificacion(Base):
     """Aviso al equipo de ciberseguridad: bandeja interna (por encargado) o correo (sin destinatario de usuario)."""
 

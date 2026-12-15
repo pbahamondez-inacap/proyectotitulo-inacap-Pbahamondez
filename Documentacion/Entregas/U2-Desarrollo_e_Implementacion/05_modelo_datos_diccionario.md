@@ -121,6 +121,18 @@ erDiagram
         datetime enviada_en
         varchar estado_envio
     }
+    TICKET_AUDITORIA {
+        int id PK
+        int ticket_id FK
+        varchar evento
+        varchar actor_tipo
+        int actor_usuario_id FK
+        text detalle
+        varchar detalle_publico
+        datetime creado_en
+        varchar hash_prev
+        varchar hash
+    }
     AUDITORIA_USUARIOS {
         int id PK
         int actor_id FK
@@ -133,6 +145,8 @@ erDiagram
     CONTROLES ||--o{ EVIDENCIAS : "tiene (1:N)"
     TICKETS ||--o{ TICKET_ADJUNTOS : "incluye (1:N)"
     TICKETS ||--o{ NOTIFICACIONES : "genera (1:N)"
+    TICKETS ||--o{ TICKET_AUDITORIA : "bitácora (1:N)"
+    USUARIOS o|--o{ TICKET_AUDITORIA : "funcionario del equipo (opcional)"
     USUARIOS o|--o{ NOTIFICACIONES : "destinatario (opcional para correo)"
     INCIDENTES o|--o| TICKETS : "origen ticket (relación opcional 1:1)"
     USUARIOS ||--o{ AUDITORIA_USUARIOS : "actor"
@@ -141,7 +155,7 @@ erDiagram
 
 ### 5.1.2 Descripción del modelo
 
-El modelo está compuesto por **10 tablas**:
+El modelo está compuesto por **11 tablas**:
 
 | Tabla | Propósito |
 |---|---|
@@ -154,6 +168,7 @@ El modelo está compuesto por **10 tablas**:
 | `tickets` | Denuncias y reportes de incidentes anónimos, con seguimiento por código y vínculo opcional a un incidente. |
 | `ticket_adjuntos` | Metadatos y ruta segregada de archivos adjuntos de los tickets. |
 | `notificaciones` | Avisos de bandeja y resultados de envío SMTP al equipo de ciberseguridad. |
+| `ticket_auditoria` | Bitácora de seguimiento de cada ticket (creación, uso del asistente, consultas, cambios de estado, descargas y derivación) con *hash* encadenado; identifica al funcionario del equipo, nunca al denunciante. |
 | `auditoria_usuarios` | Trazabilidad de altas, cambios, reset de contraseña y habilitación/deshabilitación de cuentas. |
 
 **Relaciones:**
@@ -161,6 +176,7 @@ El modelo está compuesto por **10 tablas**:
 - Cada ticket puede tener cero o un incidente derivado; el vínculo es uno a uno cuando existe. Los incidentes registrados por otros canales pueden no tener ticket.
 - Un ticket puede tener varios adjuntos y notificaciones. Las notificaciones internas tienen destinatario usuario; los avisos SMTP se dirigen al buzón institucional y pueden no corresponder a una cuenta individual.
 - Las notificaciones referencian a `usuarios`; la auditoría referencia a quien ejecuta la acción y a la cuenta objetivo. La deshabilitación no elimina usuarios ni su historial.
+- Un ticket tiene cero o más eventos de `ticket_auditoria`; `actor_usuario_id` es opcional y solo se completa para acciones del equipo de ciberseguridad (los eventos del denunciante o del sistema no llevan usuario).
 - **Anonimato por diseño:** `tickets` no incluye FK a `usuarios` ni campos de identidad del emisor. Esta decisión impide vincular una denuncia con una cuenta aunque se envíe desde una sesión autenticada o la persona solicite identificarse; el actor se omite deliberadamente para proteger la confidencialidad.
 
 > **Archivo editable:** `05_modelo_datos/05a_modelo_datos.drawio`
@@ -306,7 +322,24 @@ El modelo está compuesto por **10 tablas**:
 
 **Restricciones e índices:** FK a tickets; FK nullable a usuarios para avisos internos; índices por `(ticket_id)` y `(destinatario_id, leida)`. El correo contiene solo código, tipo, severidad y enlace a bandeja; el fallo SMTP no cancela el ticket y debe permitir reintento.
 
-### 5.2.10 Tabla `auditoria_usuarios`
+### 5.2.10 Tabla `ticket_auditoria`
+
+| Campo | Tipo | Nulo | Clave/Índice | Descripción |
+|---|---|---|---|---|
+| `id` | INT | No | PK | Identificador del evento; define el orden de la cadena. |
+| `ticket_id` | INT | No | FK, IX → `tickets.id` | Ticket auditado. |
+| `evento` | VARCHAR | No | IX | `ticket_creado`, `asistente_utilizado`, `seguimiento_consultado`, `ticket_consultado`, `adjunto_descargado`, `estado_cambiado`, `notas_actualizadas` o `convertido_a_incidente`. |
+| `actor_tipo` | VARCHAR | No | — | `denunciante` (genérico, sin identidad), `equipo` o `sistema`. |
+| `actor_usuario_id` | INT | Sí | FK → `usuarios.id` | Funcionario del equipo que ejecutó la acción; nulo para denunciante y sistema. |
+| `detalle` | TEXT | Sí | — | Detalle interno mínimo (p. ej., transición de estado o comparación «sugerido vs. enviado» del asistente). Nunca contiene la descripción del hecho, las notas internas ni la conversación con el chatbot. |
+| `detalle_publico` | VARCHAR | Sí | — | Texto de la línea de tiempo visible para el denunciante; nulo = evento solo interno. |
+| `creado_en` | DATETIME | No | IX | Fecha y hora del evento. |
+| `hash_prev` | VARCHAR | Sí | — | `hash` del evento anterior del mismo ticket (vacío en el primero). |
+| `hash` | VARCHAR | No | — | HMAC-SHA256 (clave del servidor) sobre `hash_prev`, código de ticket, evento, actor, detalle, texto público y fecha. |
+
+**Restricciones e índices:** FK a `tickets` y FK nullable a `usuarios`; índices por ticket, evento y fecha; la verificación recorre la cadena y detecta ediciones o eliminaciones intermedias. **Anonimato:** no existen columnas de IP, user-agent ni identificador del denunciante; las consultas de lectura repetidas del mismo actor dentro de 10 minutos se registran una sola vez. Alcance: la cadena no detecta por sí sola el borrado del último evento; para ello se recomienda respaldar la BD (entregable 14).
+
+### 5.2.11 Tabla `auditoria_usuarios`
 
 | Campo | Tipo | Nulo | Clave/Índice | Descripción |
 |---|---|---|---|---|
@@ -334,6 +367,7 @@ El modelo está compuesto por **10 tablas**:
 | `CategoriaTicket` | `phishing`, `malware_ransomware`, `acceso_no_autorizado`, `fuga_de_informacion`, `uso_indebido_de_datos`, `falla_o_caida_de_servicio`, `perdida_robo_de_equipo`, `incumplimiento_de_politicas`, `otros` |
 | `EstadoTicket` | `registrado`, `en_analisis`, `derivado_a_incidente`, `cerrado` |
 | `MedioNotificacion` | `bandeja`, `correo` |
+| Eventos de auditoría de ticket (`ticket_auditoria.evento`) | `ticket_creado`, `asistente_utilizado`, `seguimiento_consultado`, `ticket_consultado`, `adjunto_descargado`, `estado_cambiado`, `notas_actualizadas`, `convertido_a_incidente` |
 
 ---
 
@@ -346,9 +380,11 @@ El modelo está compuesto por **10 tablas**:
 | `tickets` → `ticket_adjuntos` | 1 : 0..N | FK `ticket_adjuntos.ticket_id` → `tickets.id`; un adjunto pertenece a un ticket. |
 | `tickets` → `notificaciones` | 1 : 0..N | FK `notificaciones.ticket_id` → `tickets.id`; se registra por cada medio y resultado de envío. |
 | `usuarios` → `notificaciones` | 1 : 0..N (destinatario opcional para SMTP) | FK nullable `notificaciones.destinatario_id` → `usuarios.id`; los destinatarios internos son usuarios `encargado` y el correo va al buzón institucional. |
+| `tickets` → `ticket_auditoria` | 1 : 0..N | FK `ticket_auditoria.ticket_id` → `tickets.id`; cadena de *hash* por ticket. |
+| `usuarios` → `ticket_auditoria` | 1 : 0..N (opcional) | FK nullable `ticket_auditoria.actor_usuario_id` → `usuarios.id`; solo para acciones del equipo. Es la única relación entre `usuarios` y datos de tickets y nunca corresponde al denunciante. |
 | `usuarios` → `auditoria_usuarios` | 1 : 0..N como actor y como objetivo | FK `actor_id` y FK `usuario_objetivo_id` → `usuarios.id`. |
 
-**Decisión de anonimato:** no existe relación entre `tickets` y `usuarios`. No se incorpora FK del emisor ni se guarda nombre, correo, IP, user-agent, token de sesión o dato de autenticación; así se evita la reidentificación incluso cuando se accede desde una sesión. El canal de origen registra solo `publico`/`interno`. Los registros de proxy para la ruta pública deben deshabilitarse o anonimizarse, y los logs de aplicación no deben capturar identidad o contenido sensible.
+**Decisión de anonimato:** no existe relación entre `tickets` y `usuarios` para el emisor (la bitácora enlaza únicamente al funcionario del equipo que actúa). No se incorpora FK del emisor ni se guarda nombre, correo, IP, user-agent, token de sesión o dato de autenticación; así se evita la reidentificación incluso cuando se accede desde una sesión. El canal de origen registra solo `publico`/`interno`. Los registros de proxy para la ruta pública deben deshabilitarse o anonimizarse, y los logs de aplicación no deben capturar identidad o contenido sensible.
 
 **Privacidad y retención:** restringir detalles y adjuntos de tickets al equipo de ciberseguridad; proteger la consulta con código aleatorio y respuestas sin datos sensibles. Separar adjuntos en `/evidencias/tickets/`, aplicar lista blanca, límites de tamaño y análisis antimalware recomendado. Los correos solo incluyen metadatos mínimos. Retener tickets, adjuntos, notificaciones y auditoría por los plazos que defina la política institucional y el área jurídica, minimizando datos y preservando obligaciones de trazabilidad; no se fija aquí un plazo no aprobado. Al vencer el plazo aprobado, eliminar de forma segura o anonimizar según corresponda. La baja de una cuenta es lógica y no borra sus registros de auditoría.
 
@@ -356,7 +392,7 @@ El modelo está compuesto por **10 tablas**:
 
 | Archivo | Diagrama |
 |---|---|
-| `05_modelo_datos/05a_modelo_datos.drawio` | Modelo entidad-relación (10 tablas con atributos, claves e índices). |
+| `05_modelo_datos/05a_modelo_datos.drawio` | Modelo entidad-relación (10 tablas; pendiente incorporar `ticket_auditoria`). |
 
 > **Nota:** para notación ER estricta (notación de pata de gallo / crow's foot), en draw.io activa la
 > biblioteca **"Entity Relation"** (`+ Más formas → Software → Entity Relation`) y ajusta las relaciones indicadas en la tabla 5.4.
