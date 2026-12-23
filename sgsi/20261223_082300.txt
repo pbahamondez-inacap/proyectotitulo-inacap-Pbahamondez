@@ -1,0 +1,7 @@
+Se deben hacer modificaciones del chatbot de ayuda, para que su ayuda sea total en el mismo formulario que ya se encuentra configurado (reporte de incidente o denuncia).
+
+Cambiar el chatbot para que sea una opción flotante sobre el mismo formulario, y no integrado a él.
+
+El chatbot debe ser capas de identificar el problema según la conversación con el usuario y proponer todos los campos del formulario para que sean completados.
+
+Sobre el mismo formulario cambiar las selecciones multiples para que aparezca un texto de "seleccionar opción", sin dejar alguna de las opciones ya seleccionadas/marcadas por defecto.

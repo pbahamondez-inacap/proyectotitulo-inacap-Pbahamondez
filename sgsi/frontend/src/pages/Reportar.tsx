@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import PublicLayout from '../components/PublicLayout'
-import AsistenteReporte from '../components/AsistenteReporte'
+import AsistenteReporte, { type PropuestaReporte } from '../components/AsistenteReporte'
 import { publicTicketsApi } from '../api'
 import { fromLocalInput } from '../helpers'
 import type { AsistenteSugerencia, CategoriaOption, PublicTicketResponse, TicketCatalogo, TipoTicket } from '../types'
@@ -29,15 +29,15 @@ function fileExtension(fileName: string) {
 
 export default function Reportar() {
   const [catalog, setCatalog] = useState<TicketCatalogo>(FALLBACK_CATALOG)
-  const [tipo, setTipo] = useState<TipoTicket>('denuncia')
-  const [categoria, setCategoria] = useState('phishing')
+  const [tipo, setTipo] = useState<TipoTicket | ''>('')
+  const [categoria, setCategoria] = useState('')
   const [categoriaOtro, setCategoriaOtro] = useState('')
   const [descripcion, setDescripcion] = useState('')
   const [sistemaArea, setSistemaArea] = useState('')
   const [fechaAprox, setFechaAprox] = useState('')
-  const [severidad, setSeveridad] = useState('media')
+  const [severidad, setSeveridad] = useState('')
   const [notificarCorreo, setNotificarCorreo] = useState(false)
-  const [notificarBandeja, setNotificarBandeja] = useState(true)
+  const [notificarBandeja, setNotificarBandeja] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [website, setWebsite] = useState('')
   const [sugerencia, setSugerencia] = useState<AsistenteSugerencia | null>(null)
@@ -48,9 +48,20 @@ export default function Reportar() {
 
   useEffect(() => { void publicTicketsApi.categories().then(setCatalog) }, [])
 
-  function applySuggestion(sug: AsistenteSugerencia) {
-    if (catalog.categorias.some((option) => option.value === sug.categoria)) setCategoria(sug.categoria)
+  function applySuggestion(propuesta: PropuestaReporte) {
+    const sug = propuesta.sugerencia
+    if (propuesta.tipo) setTipo(propuesta.tipo)
+    if ((catalog.categorias.length ? catalog.categorias : FALLBACK_CATALOG.categorias).some((option) => option.value === sug.categoria)) setCategoria(sug.categoria)
+    if (propuesta.categoriaOtro) setCategoriaOtro(propuesta.categoriaOtro)
+    if (propuesta.descripcion) setDescripcion(propuesta.descripcion)
+    if (propuesta.sistemaArea) setSistemaArea(propuesta.sistemaArea)
+    if (propuesta.fechaAprox) setFechaAprox(propuesta.fechaAprox)
+    if (propuesta.medios) {
+      setNotificarCorreo(propuesta.medios.correo)
+      setNotificarBandeja(propuesta.medios.bandeja)
+    }
     setSeveridad(sug.severidad)
+    setSugerencia(sug)
   }
 
   function updateFiles(selected: FileList | null) {
@@ -129,15 +140,15 @@ export default function Reportar() {
 
   function startNewReport() {
     setResponse(null)
-    setTipo('denuncia')
-    setCategoria('phishing')
+    setTipo('')
+    setCategoria('')
     setCategoriaOtro('')
     setDescripcion('')
     setSistemaArea('')
     setFechaAprox('')
-    setSeveridad('media')
+    setSeveridad('')
     setNotificarCorreo(false)
-    setNotificarBandeja(true)
+    setNotificarBandeja(false)
     setFiles([])
     setSugerencia(null)
   }
@@ -165,14 +176,13 @@ export default function Reportar() {
         <div className="anonymity-notice"><span className="anonymity-shield" aria-hidden="true">◉</span><div><strong>Tu identidad no será solicitada ni almacenada.</strong><p>Este canal no registra quién envía el reporte. El contenido será visible únicamente para el equipo de ciberseguridad.</p></div></div>
         <form className="public-form" onSubmit={submitReport}>
           <div className="form-grid">
-            <div><label className="field-label" htmlFor="report-type">Tipo de reporte <span className="required-mark">*</span></label><select id="report-type" className="input" required value={tipo} onChange={(event) => setTipo(event.target.value as TipoTicket)}>{catalog.tipos.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
-            <div><label className="field-label" htmlFor="report-category">Categoría <span className="required-mark">*</span></label><select id="report-category" className="input" required value={categoria} onChange={(event) => setCategoria(event.target.value)}>{categoryList.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
+            <div><label className="field-label" htmlFor="report-type">Tipo de reporte <span className="required-mark">*</span></label><select id="report-type" className="input" required value={tipo} onChange={(event) => setTipo(event.target.value as TipoTicket | '')}><option value="" disabled>Seleccionar opción</option>{catalog.tipos.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
+            <div><label className="field-label" htmlFor="report-category">Categoría <span className="required-mark">*</span></label><select id="report-category" className="input" required value={categoria} onChange={(event) => setCategoria(event.target.value)}><option value="" disabled>Seleccionar opción</option>{categoryList.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
             {categoria === 'otros' && <div className="field-full"><label className="field-label" htmlFor="category-other">Especifica la categoría <span className="required-mark">*</span></label><input id="category-other" className="input" value={categoriaOtro} onChange={(event) => setCategoriaOtro(event.target.value)} required placeholder="Describe brevemente la categoría" /></div>}
-            <div className="field-full"><label className="field-label" htmlFor="report-description">Descripción del hecho <span className="required-mark">*</span></label><textarea id="report-description" className="input report-description" minLength={20} maxLength={10000} required value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="¿Qué ocurrió? Incluye detalles relevantes como mensajes, alertas o acciones observadas." /><span className="field-hint">Al menos 20 caracteres. No incluyas contraseñas ni datos personales innecesarios. ({descripcion.length}/10000)</span></div>
-            <div className="field-full"><AsistenteReporte descripcion={descripcion} onApply={applySuggestion} onSugerencia={setSugerencia} /></div>
+            <div className="field-full"><label className="field-label" htmlFor="report-description">Descripción del hecho <span className="required-mark">*</span></label><textarea id="report-description" className="input report-description" minLength={20} maxLength={5000} required value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="¿Qué ocurrió? Incluye detalles relevantes como mensajes, alertas o acciones observadas." /><span className="field-hint">Al menos 20 caracteres. No incluyas contraseñas ni datos personales innecesarios. ({descripcion.length}/5000)</span></div>
             <div><label className="field-label" htmlFor="system-area">Sistema o área afectada</label><input id="system-area" className="input" value={sistemaArea} onChange={(event) => setSistemaArea(event.target.value)} placeholder="Ej.: correo institucional, Urgencia" /></div>
             <div><label className="field-label" htmlFor="occurred-at">Fecha y hora aproximada</label><input id="occurred-at" className="input" type="datetime-local" value={fechaAprox} onChange={(event) => setFechaAprox(event.target.value)} /></div>
-            <div><label className="field-label" htmlFor="severity">Severidad percibida <span className="required-mark">*</span></label><select id="severity" className="input" required value={severidad} onChange={(event) => setSeveridad(event.target.value)}>{catalog.severidades.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
+            <div><label className="field-label" htmlFor="severity">Severidad percibida <span className="required-mark">*</span></label><select id="severity" className="input" required value={severidad} onChange={(event) => setSeveridad(event.target.value)}><option value="" disabled>Seleccionar opción</option>{catalog.severidades.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></div>
             <div className="field-full"><span className="field-label">¿Cómo notificamos al equipo? <span className="required-mark">*</span></span><div className="notification-options">
               {catalog.medios.map((option) => <label className="checkbox" key={option.value}><input type="checkbox" checked={option.value === 'correo' ? notificarCorreo : notificarBandeja} onChange={(event) => option.value === 'correo' ? setNotificarCorreo(event.target.checked) : setNotificarBandeja(event.target.checked)} />{option.label}</label>)}
             </div><span className="field-hint">Selecciona al menos una opción. La notificación no incluirá la descripción ni adjuntos.</span></div>
@@ -184,6 +194,7 @@ export default function Reportar() {
         </form>
       </section>
       <div className="public-help"><span>¿Ya enviaste un reporte?</span><a href="/reportar/seguimiento">Consulta su estado con tu código de seguimiento →</a></div>
+      <AsistenteReporte descripcion={descripcion} onApply={applySuggestion} />
     </PublicLayout>
   )
 }
